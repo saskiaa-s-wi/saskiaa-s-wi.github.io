@@ -870,4 +870,202 @@
             </div>
             <div class="form-group">
               <label for="topic-unit">Topic / Unit Title</label>
-              <input type="text" id="topic-unit" placeholder="e.
+              <input type="text" id="topic-unit" placeholder="e.g. Unit 3: The Cold War" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="note-description">Description (optional)</label>
+            <textarea id="note-description" rows="3" placeholder="What does this cover?"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="note-file">File</label>
+            <input type="file" id="note-file" accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.webm,.ogg,.mov,.mp3,.wav,.pdf,.docx,video/*,audio/*">
+            <small style="color: var(--text-muted); font-size: 0.8rem;">Max 10 MB. JPG, PNG, WEBP, GIF, video, audio, PDF or Word (.docx).</small>
+          </div>
+          <div class="form-group checkbox-group">
+            <input type="checkbox" id="is-public">
+            <label for="is-public" style="margin-bottom: 0;">Make this public (all signed-in students can see it)</label>
+          </div>
+          <button type="submit" id="upload-btn">Upload</button>
+          <div id="progress-container" style="display: none; margin-top: 1rem;">
+            <progress id="upload-progress-bar"></progress>
+            <div id="upload-progress-text" style="font-size: 0.85rem; color: var(--text-muted);"></div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <div class="tab active" id="tab-public">Public Notes</div>
+        <div class="tab" id="tab-private">My Private Notes</div>
+      </div>
+
+      <div id="public-notes-section">
+        <div id="public-notes-list" class="notes-grid"></div>
+      </div>
+      <div id="private-notes-section" style="display: none;">
+        <div id="private-notes-list" class="notes-grid"></div>
+      </div>
+    </div>
+
+    <div id="settings-screen" class="screen">
+      <h2>Settings</h2>
+
+      <div id="change-password-box">
+        <h3 style="margin-bottom: 0.75rem; font-size: 1.1rem;">Change Password</h3>
+        <form id="change-password-form">
+          <div class="form-group">
+            <label for="new-password">New Password</label>
+            <input type="password" id="new-password" required placeholder="New password">
+            <small style="color: var(--text-muted); font-size: 0.8rem;">
+              Must be 8+ characters with at least 1 uppercase, 1 lowercase, and 1 number.
+            </small>
+          </div>
+          <button type="submit">Update Password</button>
+        </form>
+      </div>
+
+      <div class="danger-zone">
+        <h3>Delete my data</h3>
+        <p>This permanently deletes your account, your notes, and all the files you uploaded. This cannot be undone.</p>
+        <button type="button" class="danger" id="delete-data-btn">Delete my data</button>
+      </div>
+    </div>
+
+    <div id="admin-screen" class="screen">
+      <h2>Admin</h2>
+
+      <div id="moderator-tools" style="display: none;">
+        <h3 style="margin-bottom: 0.75rem; font-size: 1.1rem;">Moderators</h3>
+        <form id="add-moderator-form" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end;">
+          <div class="form-group" style="flex: 1; min-width: 200px; margin-bottom: 0;">
+            <label for="moderator-username">Make a user a moderator</label>
+            <input type="text" id="moderator-username" placeholder="username" required>
+          </div>
+          <button type="submit">Add moderator</button>
+        </form>
+
+        <table class="users-table">
+          <thead>
+            <tr><th>User</th><th>Role</th><th></th></tr>
+          </thead>
+          <tbody id="users-table-body"></tbody>
+        </table>
+      </div>
+
+      <h3 style="margin: 2rem 0 0.5rem; font-size: 1.1rem;">Reports</h3>
+      <div id="reports-list"></div>
+    </div>
+
+    <div id="privacy-screen" class="screen policy">
+      <h2>Privacy Policy</h2>
+      <p class="updated">Last updated: November 28, 2026</p>
+
+      <p>Study Notes &amp; Plans Hub is a student project for sharing study guides and notes. This page explains what information the app collects, how it is used, and the choices you have.</p>
+
+      <h3>What we collect</h3>
+      <table class="users-table">
+        <tbody>
+          <tr><td>Account details</td><td>Your email address and password (the password is stored securely by our sign-in provider and we cannot read it). If you sign in with GitHub, we receive your GitHub account email.</td></tr>
+          <tr><td>Profile</td><td>The username you choose, your role (user, moderator or admin), and your light or dark mode choice.</td></tr>
+          <tr><td>Study notes</td><td>The class title, topic, description, file name, file size, the file itself, whether the note is public or private, and the date you uploaded it.</td></tr>
+          <tr><td>Reports</td><td>If you report a post or a user, we store your report, the reason you wrote, and who made it.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Who can see what</h3>
+      <ul>
+        <li><strong>Public notes</strong> and the files attached to them can be seen by every signed-in user, along with your username.</li>
+        <li><strong>Private notes</strong> can only be seen by you.</li>
+        <li><strong>Reports</strong> can be read by moderators and the admin.</li>
+        <li>Your email address is never shown to other users.</li>
+      </ul>
+
+      <h3>How we use your information</h3>
+      <p>We use it only to run the app: to sign you in, show your notes, let you share notes with other students, and keep the community safe. We do not sell your information and we do not show ads.</p>
+
+      <h3>Services we rely on</h3>
+      <ul>
+        <li><strong>Supabase</strong> stores accounts, notes and files.</li>
+        <li><strong>GitHub</strong> provides the optional GitHub sign-in and hosts this website.</li>
+        <li><strong>jsDelivr</strong> delivers a code library the page needs to work.</li>
+      </ul>
+
+      <h3>Cookies and local storage</h3>
+      <p>Your browser keeps a sign-in session so you stay signed in when you refresh the page, and it remembers your light or dark mode choice. We do not use tracking or advertising cookies.</p>
+
+      <h3>Your choices</h3>
+      <ul>
+        <li>You can make your notes public or private when you upload them.</li>
+        <li>You can delete any of your own notes at any time.</li>
+        <li>You can delete your account and everything you uploaded using <strong>Delete my data</strong> in Settings.</li>
+      </ul>
+
+      <h3>Changes to this policy</h3>
+      <p>If this policy changes, the date at the top of this page will be updated.</p>
+
+      <button type="button" class="secondary" id="privacy-back-btn" style="margin-top: 1rem;">Back</button>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <a href="#" id="privacy-link">Privacy Policy</a>
+  </footer>
+
+  <!-- Delete a note -->
+  <div id="delete-modal" class="modal-overlay">
+    <div class="modal-box">
+      <h3>Delete this note?</h3>
+      <p id="delete-modal-text">This will permanently delete the note and its file.</p>
+      <div class="modal-actions">
+        <button type="button" class="secondary" id="cancel-delete-btn">Cancel</button>
+        <button type="button" class="danger" id="confirm-delete-btn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Report a post or user -->
+  <div id="report-modal" class="modal-overlay">
+    <div class="modal-box">
+      <h3 id="report-modal-title">Report</h3>
+      <p>Tell us what is wrong. A moderator will review it.</p>
+      <textarea id="report-reason" rows="4" maxlength="500" placeholder="Reason for your report"></textarea>
+      <div class="char-count"><span id="report-char-count">0</span> / 500</div>
+      <div id="report-modal-msg" class="modal-msg"></div>
+      <div class="modal-actions">
+        <button type="button" class="secondary" id="cancel-report-btn">Cancel</button>
+        <button type="button" class="danger" id="submit-report-btn">Submit report</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete all my data -->
+  <div id="delete-data-modal" class="modal-overlay">
+    <div class="modal-box">
+      <h3>Delete all your data?</h3>
+      <p>This permanently deletes your account, notes and files. It cannot be undone. Type <strong>DELETE</strong> to confirm.</p>
+      <input type="text" id="delete-data-confirm" placeholder="DELETE" autocomplete="off" style="margin-bottom: 0.75rem;">
+      <div id="delete-data-msg" class="modal-msg"></div>
+      <div class="modal-actions">
+        <button type="button" class="secondary" id="cancel-delete-data-btn">Cancel</button>
+        <button type="button" class="danger" id="confirm-delete-data-btn" disabled>Delete everything</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Remove a moderator -->
+  <div id="remove-mod-modal" class="modal-overlay">
+    <div class="modal-box">
+      <h3>Remove moderator?</h3>
+      <p id="remove-mod-text"></p>
+      <div class="modal-actions">
+        <button type="button" class="secondary" id="cancel-remove-mod-btn">Cancel</button>
+        <button type="button" class="danger" id="confirm-remove-mod-btn">Remove moderator</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
