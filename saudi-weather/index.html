@@ -119,6 +119,7 @@
       "?latitude=24.7136&longitude=46.6753" +
       "&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m" +
       "&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m" +
+      "&wind_speed_unit=ms" +
       "&timezone=Asia%2FRiyadh&forecast_days=1";
 
     async function loadWeather() {
@@ -142,10 +143,7 @@
         document.getElementById("wind").textContent =
           `${current.wind_speed_10m} m/s`;
         document.getElementById("updated").textContent =
-          "Last updated: " +
-          new Date(current.time).toLocaleString("en-US", {
-            timeZone: "Asia/Riyadh",
-          });
+          "Last updated: " + current.time.replace("T", " ");
 
         const times = weather.hourly.time;
         const temperatures = weather.hourly.temperature_2m;
@@ -161,11 +159,7 @@
 
         document.getElementById("history").innerHTML = rows
           .map(({ time, index }) => {
-            const label = new Date(time).toLocaleTimeString("en-US", {
-              timeZone: "Asia/Riyadh",
-              hour: "2-digit",
-              minute: "2-digit",
-            });
+            const label = time.split("T")[1];
             return `
               <tr>
                 <td>${label}</td>
