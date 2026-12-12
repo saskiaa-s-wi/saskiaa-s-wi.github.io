@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Saudi Weather Dashboard</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -115,60 +114,72 @@
   </div>
 
   <script>
-    // 1. Replace these two values with your Supabase Project URL and Anon Key
-    const SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co";
-    const SUPABASE_ANON_KEY = "YOUR_ANON_PUBLIC_KEY";
-
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const WEATHER_URL =
+      "https://api.open-meteo.com/v1/forecast" +
+      "?latitude=24.7136&longitude=46.6753" +
+      "&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m" +
+      "&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m" +
+      "&timezone=Asia%2FRiyadh&forecast_days=1";
 
     async function loadWeather() {
-      // Fetch the 10 most recent rows from your Supabase table
-      const { data, error } = await db
-        .from("saudi_weather")
-        .select("*")
-        .order("recorded_at", { ascending: false })
-        .limit(10);
+      try {
+        document.getElementById("updated").textContent = "Fetching latest reading...";
+        const response = await fetch(WEATHER_URL);
+        if (!response.ok) {
+          throw new Error(`Weather request failed (${response.status})`);
+        }
 
-      if (error) {
-        document.getElementById("updated").textContent = "Error: " + error.message;
-        return;
-      }
+        const weather = await response.json();
+        const current = weather.current;
 
-      if (!data || data.length === 0) {
+        document.getElementById("city").textContent = "Riyadh, Saudi Arabia";
+        document.getElementById("temp").textContent =
+          `${Math.round(current.temperature_2m)}°C`;
+        document.getElementById("feels").textContent =
+          `${Math.round(current.apparent_temperature)}°C`;
+        document.getElementById("humidity").textContent =
+          `${current.relative_humidity_2m}%`;
+        document.getElementById("wind").textContent =
+          `${current.wind_speed_10m} m/s`;
         document.getElementById("updated").textContent =
-          "No rows yet—run your Edge Function once in Supabase!";
-        return;
-      }
-
-      // Display the newest reading in the main card
-      const latest = data[0];
-      document.getElementById("city").textContent = latest.city + ", Saudi Arabia";
-      document.getElementById("temp").textContent = `${latest.temperature_2m}°C`;
-      document.getElementById("feels").textContent = `${latest.apparent_temperature}°C`;
-      document.getElementById("humidity").textContent = `${latest.relative_humidity_2m}%`;
-      document.getElementById("wind").textContent = `${latest.wind_speed_10m} m/s`;
-      document.getElementById("updated").textContent =
-        "Last recorded: " + new Date(latest.recorded_at).toLocaleString("en-US", { timeZone: "Asia/Riyadh" });
-
-      // Populate the recent hourly logs table
-      const tbody = document.getElementById("history");
-      tbody.innerHTML = data
-        .map((row) => {
-          const time = new Date(row.recorded_at).toLocaleTimeString("en-US", {
+          "Last updated: " +
+          new Date(current.time).toLocaleString("en-US", {
             timeZone: "Asia/Riyadh",
-            hour: "2-digit",
-            minute: "2-digit",
           });
-          return `
-            <tr>
-              <td>${time}</td>
-              <td>${row.temperature_2m}°C</td>
-              <td>${row.relative_humidity_2m}%</td>
-              <td>${row.wind_speed_10m} m/s</td>
-            </tr>
-          `;
-        })
-        .join("");
+
+        const times = weather.hourly.time;
+        const temperatures = weather.hourly.temperature_2m;
+        const humidities = weather.hourly.relative_humidity_2m;
+        const winds = weather.hourly.wind_speed_10m;
+        const currentIndex = times.indexOf(current.time);
+        const endIndex = currentIndex >= 0 ? currentIndex + 1 : times.length;
+        const startIndex = Math.max(0, endIndex - 10);
+        const rows = times
+          .slice(startIndex, endIndex)
+          .map((time, offset) => ({ time, index: startIndex + offset }))
+          .reverse();
+
+        document.getElementById("history").innerHTML = rows
+          .map(({ time, index }) => {
+            const label = new Date(time).toLocaleTimeString("en-US", {
+              timeZone: "Asia/Riyadh",
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+            return `
+              <tr>
+                <td>${label}</td>
+                <td>${Math.round(temperatures[index])}°C</td>
+                <td>${humidities[index]}%</td>
+                <td>${winds[index]} m/s</td>
+              </tr>
+            `;
+          })
+          .join("");
+      } catch (error) {
+        document.getElementById("updated").textContent =
+          "Error: " + error.message;
+      }
     }
 
     loadWeather();
