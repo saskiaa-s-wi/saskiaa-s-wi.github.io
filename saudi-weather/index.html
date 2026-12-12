@@ -73,6 +73,16 @@
       color: #64748b;
       margin-top: 12px;
     }
+    .advice {
+      margin-top: 20px;
+      padding: 16px;
+      background: #0f172a;
+      border-radius: 12px;
+      line-height: 1.5;
+    }
+    .advice p {
+      margin: 6px 0 0;
+    }
   </style>
 </head>
 <body>
@@ -95,6 +105,10 @@
         </div>
       </div>
       <div class="updated" id="updated">Fetching latest reading...</div>
+      <div class="advice" aria-live="polite">
+        <div class="stat-label">Advice for right now</div>
+        <p id="advice">Waiting for the current weather reading...</p>
+      </div>
     </div>
 
     <div class="card">
@@ -122,6 +136,49 @@
       "&wind_speed_unit=ms" +
       "&timezone=Asia%2FRiyadh&forecast_days=1";
 
+    function getCurrentAdvice(current) {
+      const { temperature_2m: temperature, relative_humidity_2m: humidity, wind_speed_10m: wind } = current;
+      const time = current.time.split("T")[1].slice(0, 5);
+      const hour = Number(time.slice(0, 2));
+      const advice = [];
+
+      if (hour >= 22 || hour < 6) {
+        advice.push(`It's ${time} in Riyadh—consider winding down for sleep.`);
+      } else if (hour >= 10 && hour < 16) {
+        advice.push(`It's ${time}—avoid the midday sun and wait until later for a walk.`);
+      } else {
+        advice.push(`It's ${time}—a 20–30 minute walk could be a good option.`);
+      }
+
+      if (temperature >= 35) {
+        advice.push(`At ${Math.round(temperature)}°C, skip outdoor exercise and stay cool.`);
+      } else if (temperature >= 30) {
+        advice.push(`At ${Math.round(temperature)}°C, keep any walk to 10–15 minutes in the shade.`);
+      } else if (temperature <= 15) {
+        advice.push(`At ${Math.round(temperature)}°C, wear a light jacket if you go outside.`);
+      } else if (temperature <= 20) {
+        advice.push(`At ${Math.round(temperature)}°C, a light layer may feel comfortable.`);
+      }
+
+      if (humidity >= 75) {
+        advice.push("Humidity is high, so keep activity gentle and drink water.");
+      } else if (humidity <= 25) {
+        advice.push("The air is dry, so remember to drink water.");
+      } else {
+        advice.push(`Humidity is moderate at ${Math.round(humidity)}%.`);
+      }
+
+      if (wind >= 10) {
+        advice.push("It's very windy; choose an indoor activity or a sheltered route.");
+      } else if (wind >= 6) {
+        advice.push("It's breezy; choose a sheltered route if you go for a walk.");
+      } else {
+        advice.push(`Wind is light at ${wind.toFixed(1)} m/s.`);
+      }
+
+      return advice.join(" ");
+    }
+
     async function loadWeather() {
       try {
         document.getElementById("updated").textContent = "Fetching latest reading...";
@@ -144,6 +201,7 @@
           `${current.wind_speed_10m} m/s`;
         document.getElementById("updated").textContent =
           "Last updated: " + current.time.replace("T", " ");
+        document.getElementById("advice").textContent = getCurrentAdvice(current);
 
         const times = weather.hourly.time;
         const temperatures = weather.hourly.temperature_2m;
@@ -173,6 +231,8 @@
       } catch (error) {
         document.getElementById("updated").textContent =
           "Error: " + error.message;
+        document.getElementById("advice").textContent =
+          "Current advice is unavailable because the latest weather reading could not be loaded.";
       }
     }
 
