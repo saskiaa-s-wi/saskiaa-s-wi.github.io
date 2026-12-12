@@ -83,6 +83,42 @@
     .advice p {
       margin: 6px 0 0;
     }
+    .air-quality {
+      margin-top: 20px;
+      padding: 16px;
+      background: #0f172a;
+      border-radius: 12px;
+    }
+    .air-quality-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .aqi-value {
+      font-size: 2rem;
+      font-weight: 700;
+    }
+    .aqi-good { color: #4ade80; }
+    .aqi-moderate { color: #facc15; }
+    .aqi-sensitive { color: #fb923c; }
+    .aqi-unhealthy { color: #f87171; }
+    .aqi-very-unhealthy { color: #c084fc; }
+    .aqi-hazardous { color: #f472b6; }
+    .aqi-category {
+      text-align: right;
+      font-weight: 600;
+    }
+    .air-quality-values {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .air-quality-note {
+      margin: 12px 0 0;
+      line-height: 1.5;
+    }
   </style>
 </head>
 <body>
@@ -103,6 +139,27 @@
           <div class="stat-label">Wind</div>
           <div class="stat-value" id="wind">-- m/s</div>
         </div>
+      </div>
+      <div class="air-quality" aria-live="polite">
+        <div class="air-quality-heading">
+          <div>
+            <div class="stat-label">Air Quality (US AQI)</div>
+            <div class="aqi-value" id="aqi">--</div>
+          </div>
+          <div class="aqi-category" id="aqi-category">Loading...</div>
+        </div>
+        <div class="air-quality-values">
+          <div>
+            <div class="stat-label">PM2.5</div>
+            <div class="stat-value" id="pm25">--</div>
+          </div>
+          <div>
+            <div class="stat-label">PM10</div>
+            <div class="stat-value" id="pm10">--</div>
+          </div>
+        </div>
+        <p class="air-quality-note" id="aqi-advice">Fetching current air quality...</p>
+        <div class="updated" id="air-quality-updated">Modeled estimate, not a local sensor reading.</div>
       </div>
       <div class="updated" id="updated">Fetching latest reading...</div>
       <div class="advice" aria-live="polite">
@@ -135,6 +192,10 @@
       "&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m" +
       "&wind_speed_unit=ms" +
       "&timezone=Asia%2FRiyadh&forecast_days=1";
+    const AIR_QUALITY_URL =
+      "https://air-quality-api.open-meteo.com/v1/air-quality" +
+      "?latitude=24.7136&longitude=46.6753" +
+      "&current=us_aqi,pm2_5,pm10&timezone=Asia%2FRiyadh";
 
     function getCurrentAdvice(current) {
       const { temperature_2m: temperature, relative_humidity_2m: humidity, wind_speed_10m: wind } = current;
@@ -177,6 +238,87 @@
       }
 
       return advice.join(" ");
+    }
+
+    function getAqiInfo(aqi) {
+      if (aqi <= 50) {
+        return {
+          category: "Good",
+          className: "aqi-good",
+          advice: "Air quality is good for outdoor activity.",
+        };
+      }
+      if (aqi <= 100) {
+        return {
+          category: "Moderate",
+          className: "aqi-moderate",
+          advice: "Most people can go outdoors; unusually sensitive people may prefer lighter activity.",
+        };
+      }
+      if (aqi <= 150) {
+        return {
+          category: "Unhealthy for Sensitive Groups",
+          className: "aqi-sensitive",
+          advice: "Sensitive groups should limit prolonged or strenuous outdoor activity.",
+        };
+      }
+      if (aqi <= 200) {
+        return {
+          category: "Unhealthy",
+          className: "aqi-unhealthy",
+          advice: "Consider reducing outdoor exertion, especially if you are sensitive to air pollution.",
+        };
+      }
+      if (aqi <= 300) {
+        return {
+          category: "Very Unhealthy",
+          className: "aqi-very-unhealthy",
+          advice: "Avoid prolonged outdoor exertion and consider spending more time indoors.",
+        };
+      }
+      return {
+        category: "Hazardous",
+        className: "aqi-hazardous",
+        advice: "Avoid outdoor exertion, keep windows closed if practical, and follow local health guidance.",
+      };
+    }
+
+    function formatConcentration(value) {
+      return Number.isFinite(value) ? `${value.toFixed(1)} µg/m³` : "Unavailable";
+    }
+
+    async function loadAirQuality() {
+      try {
+        document.getElementById("aqi-category").textContent = "Updating...";
+        const response = await fetch(AIR_QUALITY_URL);
+        if (!response.ok) {
+          throw new Error(`Air-quality request failed (${response.status})`);
+        }
+
+        const airQuality = await response.json();
+        const current = airQuality.current;
+        if (!Number.isFinite(current?.us_aqi)) {
+          throw new Error("The air-quality response did not include a valid US AQI reading.");
+        }
+
+        const info = getAqiInfo(current.us_aqi);
+        const aqiElement = document.getElementById("aqi");
+        aqiElement.textContent = Math.round(current.us_aqi);
+        aqiElement.className = `aqi-value ${info.className}`;
+        document.getElementById("aqi-category").textContent = info.category;
+        document.getElementById("pm25").textContent =
+          formatConcentration(current.pm2_5);
+        document.getElementById("pm10").textContent =
+          formatConcentration(current.pm10);
+        document.getElementById("aqi-advice").textContent = info.advice;
+        document.getElementById("air-quality-updated").textContent =
+          `Modeled estimate, not a local sensor reading · Updated: ${current.time.replace("T", " ")}`;
+      } catch (error) {
+        document.getElementById("aqi-category").textContent = "Unavailable";
+        document.getElementById("aqi-advice").textContent =
+          "Air quality could not be loaded: " + error.message;
+        document.getElementById("air-quality-updated").textContent = "";
+      }
     }
 
     async function loadWeather() {
@@ -237,8 +379,9 @@
     }
 
     loadWeather();
-    // Auto-refresh the UI every 5 minutes to catch new hourly database rows
+    loadAirQuality();
     setInterval(loadWeather, 300000);
+    setInterval(loadAirQuality, 300000);
   </script>
 </body>
 </html>
