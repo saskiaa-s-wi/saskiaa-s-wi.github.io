@@ -1,29 +1,30 @@
 // app.js - Study Notes Hub Application Logic
-// Roles: every account is a "user". The admin (set by email in Supabase) can make
-// users into moderators. Moderators and the admin can delete any PUBLIC note.
-// The database enforces all of this. The checks in this file only decide which
-// buttons to show.
-
-// Initialize Supabase Client (SUPABASE_URL and SUPABASE_ANON_KEY come from config.js)
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // Bucket Configuration
 const BUCKET_NAME = 'user-files';
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB limit
-
-// Allowed file extensions
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB limit for shared study notes
 const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4', 'webm', 'ogg', 'mov', 'mp3', 'wav', 'pdf', 'docx'];
+
+// Study Planner Configuration
+const MAX_PLANNER_FILE_BYTES = 50 * 1024 * 1024; // 50MB per file
+const MAX_PLANNER_FILES = 8;
+const PLANNER_ALLOWED_EXTENSIONS = ['pdf', 'docx', 'txt', 'md', 'csv', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'mp3', 'wav', 'm4a', 'ogg', 'mp4', 'webm', 'mov'];
+const PLANNER_PROGRESS_STORAGE_KEY = 'study-hub-plan-progress-v1';
 
 // Application State Variables
 let isSignUpMode = false;
 let currentUser = null;
-let currentRole = 'user'; // 'user', 'moderator' or 'admin' (read from the profiles table)
+let currentRole = 'user';
 let noteToDeleteId = null;
 let noteToDeleteFilePath = null;
-let reportTargetType = null; // 'post' or 'user'
+let reportTargetType = null;
 let reportTargetId = null;
-let signedOutNotice = null; // a message to show on the sign-in screen after signing out
+let signedOutNotice = null;
 let isDeletingData = false;
+let plannerSelectedFiles = [];
+let currentGeneratedPlan = null;
+let completedSessionIds = new Set();
 
 // DOM Element References
 const authScreen = document.getElementById("auth-screen");
@@ -34,7 +35,7 @@ const adminScreen = document.getElementById("admin-screen");
 const privacyScreen = document.getElementById("privacy-screen");
 const privacyLink = document.getElementById("privacy-link");
 const privacyBackBtn = document.getElementById("privacy-back-btn");
-let screenBeforePrivacy = null; // the screen to return to when leaving the privacy page
+let screenBeforePrivacy = null;
 
 const navActions = document.getElementById("nav-actions");
 const userDisplay = document.getElementById("user-display");
@@ -63,10 +64,14 @@ const uploadBtn = document.getElementById("upload-btn");
 const progressContainer = document.getElementById("progress-container");
 const uploadProgressBar = document.getElementById("upload-progress-bar");
 const uploadProgressText = document.getElementById("upload-progress-text");
-const sourceReviewForm = document.getElementById("source-review-form");
-const sourceReviewBtn = document.getElementById("source-review-btn");
-const sourceReviewStatus = document.getElementById("source-review-status");
-const sourceReviewResult = document.getElementById("source-review-result");
+
+const studyPlannerForm = document.getElementById("study-planner-form");
+const studyPlannerBtn = document.getElementById("study-planner-btn");
+const studyPlannerStatus = document.getElementById("study-planner-status");
+const studyPlannerResult = document.getElementById("study-planner-result");
+const plannerExamDateInput = document.getElementById("planner-exam-date");
+const plannerFilesInput = document.getElementById("planner-files");
+const plannerFilesList = document.getElementById("planner-files-list");
 
 const tabPublic = document.getElementById("tab-public");
 const tabPrivate = document.getElementById("tab-private");
@@ -110,16 +115,15 @@ const cancelRemoveModBtn = document.getElementById("cancel-remove-mod-btn");
 const confirmRemoveModBtn = document.getElementById("confirm-remove-mod-btn");
 let moderatorToRemove = null;
 
-// Password Rule Validation: 8+ characters, 1 uppercase, 1 lowercase, 1 number
 function validatePassword(password) {
-  const minLength = password.length >= 8;
-  const hasUpper = /[A-Z]/.test(password);
-  const hasLower = /[a-z]/.test(password);
-  const hasNumber = /[0-9]/.test(password);
-  return minLength && hasUpper && hasLower && hasNumber;
+  return (
+    password.length >= 8 &&
+    /[A-Z]/.test(password) &&
+    /[a-z]/.test(password) &&
+    /[0-9]/.test(password)
+  );
 }
 
-// Format bytes into readable string
 function formatBytes(bytes, decimals = 2) {
   if (!bytes || bytes === 0) return '0 Bytes';
   const k = 1024;
@@ -129,21 +133,18 @@ function formatBytes(bytes, decimals = 2) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 }
 
-// Display Message Banner
 function showMsg(text, isError = true) {
   if (!authMsg) return;
   authMsg.innerText = text;
   authMsg.className = `message ${isError ? 'error' : 'success'}`;
 }
 
-// Clear Message Banner
 function clearMsg() {
   if (!authMsg) return;
   authMsg.innerText = "";
   authMsg.className = "message";
 }
 
-// Switch Active Screen
 function showScreen(screen) {
   if (!screen) return;
   [authScreen, usernameScreen, dashboardScreen, settingsScreen, adminScreen, privacyScreen].forEach((s) => {
@@ -152,7 +153,6 @@ function showScreen(screen) {
   screen.classList.add("active");
 }
 
-// Role helpers
 function isAdmin() {
   return currentRole === 'admin';
 }
@@ -161,7 +161,6 @@ function isModeratorOrAdmin() {
   return currentRole === 'moderator' || currentRole === 'admin';
 }
 
-// Format username with role badge (two hibiscus for admin, one for moderator)
 function formatUsernameWithBadge(username, role) {
   if (!username) return "";
   if (role === "admin") return `@${username} 🌺🌺`;
@@ -169,7 +168,6 @@ function formatUsernameWithBadge(username, role) {
   return `@${username}`;
 }
 
-// Show the role badge and the Admin button
 function updateRoleUI() {
   if (roleBadge) {
     if (currentRole === 'admin' || currentRole === 'moderator') {
@@ -180,19 +178,14 @@ function updateRoleUI() {
       roleBadge.style.display = "none";
     }
   }
-  // Moderators and the admin can open this screen to read reports.
-  // Only the admin sees the moderator management tools on it.
   if (navAdminBtn) navAdminBtn.style.display = isModeratorOrAdmin() ? "inline-block" : "none";
   if (moderatorTools) moderatorTools.style.display = isAdmin() ? "block" : "none";
 }
 
 // ============================================================
 // Light / dark mode
-// The page picks a mode before it paints (see the small script in index.html).
-// The choice is saved on the user's profile so it follows them to other devices,
-// and in this browser so the page looks right the moment it opens.
 // ============================================================
-const THEME_STORAGE_KEY = "study-notes-theme"; // must match the script in index.html
+const THEME_STORAGE_KEY = "study-notes-theme";
 const themeToggleBtn = document.getElementById("theme-toggle-btn");
 
 function getCurrentTheme() {
@@ -209,12 +202,10 @@ function renderThemeButton() {
 function applyTheme(theme) {
   const chosen = theme === "dark" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", chosen);
-  try { localStorage.setItem(THEME_STORAGE_KEY, chosen); } catch (e) { /* storage may be blocked */ }
+  try { localStorage.setItem(THEME_STORAGE_KEY, chosen); } catch (e) {}
   renderThemeButton();
 }
 
-// Load the signed-in user's saved choice. This never blocks sign-in: if the
-// theme column is missing or the lookup fails, the current look is kept.
 async function loadSavedTheme() {
   if (!currentUser) return;
   try {
@@ -253,11 +244,9 @@ if (themeToggleBtn) {
   });
 }
 
-// Application Initialization
-// onAuthStateChange fires once on page load (INITIAL_SESSION) and again on every
-// sign-in or sign-out, so it is the only listener needed. The setTimeout runs the
-// profile lookup outside the callback, because awaiting a Supabase query inside
-// onAuthStateChange can freeze the client.
+// ============================================================
+// Auth & Navigation
+// ============================================================
 function initApp() {
   supabaseClient.auth.onAuthStateChange((_event, session) => {
     setTimeout(() => {
@@ -268,7 +257,6 @@ function initApp() {
   });
 }
 
-// Handle Auth State Changes
 async function handleAuthState(session) {
   clearMsg();
 
@@ -288,7 +276,6 @@ async function handleAuthState(session) {
   currentUser = session.user;
   if (navActions) navActions.style.display = "flex";
 
-  // Read this user's username and role from the profiles table
   const { data: profile, error } = await supabaseClient
     .from('profiles')
     .select('username, role')
@@ -296,13 +283,11 @@ async function handleAuthState(session) {
     .maybeSingle();
 
   if (error) {
-    // Show the real database error instead of hiding it behind the username screen
     showMsg(`Error loading profile: ${error.message}`);
     showScreen(usernameScreen);
     return;
   }
 
-  // Apply this user's saved light/dark choice (does nothing if they have not picked one)
   await loadSavedTheme();
 
   if (!profile || !profile.username) {
@@ -316,14 +301,12 @@ async function handleAuthState(session) {
   updateRoleUI();
   if (userDisplay) userDisplay.innerText = formatUsernameWithBadge(profile.username, currentRole);
 
-  // Hide password change box for GitHub users
   if (currentUser.app_metadata && currentUser.app_metadata.provider === "github") {
     if (changePasswordBox) changePasswordBox.style.display = "none";
   } else {
     if (changePasswordBox) changePasswordBox.style.display = "block";
   }
 
-  // Stay on Settings or Admin if the user is already there (for example after a token refresh)
   const onSettings = settingsScreen && settingsScreen.classList.contains("active");
   const onAdmin = adminScreen && adminScreen.classList.contains("active");
   const onPrivacy = privacyScreen && privacyScreen.classList.contains("active");
@@ -333,7 +316,6 @@ async function handleAuthState(session) {
   }
 }
 
-// Toggle Sign-In / Sign-Up Mode
 if (authToggleLink) {
   authToggleLink.addEventListener("click", (e) => {
     e.preventDefault();
@@ -355,12 +337,10 @@ if (authToggleLink) {
   });
 }
 
-// Submit Sign-In / Sign-Up Form
 if (authForm) {
   authForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearMsg();
-
     const email = authEmail.value.trim();
     const password = authPassword.value;
 
@@ -369,12 +349,10 @@ if (authForm) {
         showMsg("Password must be at least 8 characters long and contain at least 1 uppercase letter, 1 lowercase letter, and 1 number.");
         return;
       }
-
       const { error } = await supabaseClient.auth.signUp({ email, password });
       if (error) {
         showMsg(error.message);
       } else {
-        // Switch back to Sign In mode first, because the toggle clears the message
         authToggleLink.click();
         showMsg("Account created successfully! You can now sign in.", false);
       }
@@ -385,30 +363,24 @@ if (authForm) {
   });
 }
 
-// GitHub OAuth Sign-In
 if (githubSigninBtn) {
   githubSigninBtn.addEventListener("click", async () => {
     clearMsg();
     const { error } = await supabaseClient.auth.signInWithOAuth({
       provider: "github",
-      options: {
-        redirectTo: window.location.origin + window.location.pathname
-      }
+      options: { redirectTo: window.location.origin + window.location.pathname }
     });
     if (error) showMsg(error.message);
   });
 }
 
-// First-time Username Form Handler
 if (usernameForm) {
   usernameForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearMsg();
-
     const username = usernameField.value.trim();
     if (!username) return;
 
-    // Check if the username is already taken by someone else
     const { data: existingUser, error: checkError } = await supabaseClient
       .from("profiles")
       .select("id")
@@ -425,7 +397,6 @@ if (usernameForm) {
       return;
     }
 
-    // Save the profile row. The role column is NOT sent: the database sets it.
     const { data: savedRows, error } = await supabaseClient
       .from("profiles")
       .upsert({ id: currentUser.id, username: username })
@@ -450,7 +421,6 @@ if (usernameForm) {
   });
 }
 
-// Navigation Listeners
 if (navDashboardBtn) {
   navDashboardBtn.addEventListener("click", () => {
     clearMsg();
@@ -476,16 +446,12 @@ if (navAdminBtn) {
   });
 }
 
-// Privacy Policy page: open from the footer link, return with the Back button
 if (privacyLink) {
   privacyLink.addEventListener("click", (e) => {
     e.preventDefault();
     if (!privacyScreen || privacyScreen.classList.contains("active")) return;
-
-    // Remember which screen the person was on
     const screens = [authScreen, usernameScreen, dashboardScreen, settingsScreen, adminScreen];
     screenBeforePrivacy = screens.find((s) => s && s.classList.contains("active")) || authScreen;
-
     clearMsg();
     showScreen(privacyScreen);
     window.scrollTo(0, 0);
@@ -505,24 +471,19 @@ if (signoutBtn) {
   });
 }
 
-// Change Password Handler
 if (changePasswordForm) {
   changePasswordForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearMsg();
-
     const newPasswordField = document.getElementById("new-password");
     const newPassword = newPasswordField.value;
-
     if (!validatePassword(newPassword)) {
       showMsg("Password must be at least 8 characters long and contain at least 1 uppercase letter, 1 lowercase letter, and 1 number.");
       return;
     }
-
     const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
-    if (error) {
-      showMsg(error.message);
-    } else {
+    if (error) showMsg(error.message);
+    else {
       showMsg("Password updated successfully!", false);
       newPasswordField.value = "";
     }
@@ -530,7 +491,7 @@ if (changePasswordForm) {
 }
 
 // ============================================================
-// Delete my data: removes the user's files, rows and account
+// Delete my data
 // ============================================================
 function showDeleteDataMsg(text) {
   if (!deleteDataMsg) return;
@@ -552,15 +513,12 @@ function openDeleteDataModal() {
 }
 
 function closeDeleteDataModal() {
-  if (isDeletingData) return; // do not close while deleting
+  if (isDeletingData) return;
   if (deleteDataModal) deleteDataModal.classList.remove("active");
 }
 
-// Collect every file path that belongs to this user in the bucket
 async function collectUserFilePaths(userId) {
   const paths = new Set();
-
-  // 1. Paths saved on the user's notes
   const { data: notes, error: notesError } = await supabaseClient
     .from("study_notes")
     .select("file_url")
@@ -568,7 +526,6 @@ async function collectUserFilePaths(userId) {
   if (notesError) throw new Error(`Could not read your notes: ${notesError.message}`);
   (notes || []).forEach((n) => { if (n.file_url) paths.add(n.file_url); });
 
-  // 2. Anything else in the user's own folder (for example a file left behind by a failed upload)
   const pageSize = 100;
   for (let offset = 0; ; offset += pageSize) {
     const { data: files, error: listError } = await supabaseClient.storage
@@ -579,14 +536,11 @@ async function collectUserFilePaths(userId) {
     files.forEach((f) => { if (f.id) paths.add(`${userId}/${f.name}`); });
     if (files.length < pageSize) break;
   }
-
   return Array.from(paths);
 }
 
 async function deleteAllMyData() {
   const userId = currentUser.id;
-
-  // Step 1: delete the files first (the database step removes the records that point to them)
   const paths = await collectUserFilePaths(userId);
   const chunkSize = 100;
   for (let i = 0; i < paths.length; i += chunkSize) {
@@ -594,21 +548,13 @@ async function deleteAllMyData() {
     const { error: removeError } = await supabaseClient.storage.from(BUCKET_NAME).remove(chunk);
     if (removeError) throw new Error(`Could not delete your files: ${removeError.message}`);
   }
-
-  // Step 2: delete the rows and the account through the delete_my_data database function
   const { error: rpcError } = await supabaseClient.rpc("delete_my_data");
   if (rpcError) throw new Error(`Could not delete your data: ${rpcError.message}`);
 }
 
-if (deleteDataBtn) {
-  deleteDataBtn.addEventListener("click", openDeleteDataModal);
-}
+if (deleteDataBtn) deleteDataBtn.addEventListener("click", openDeleteDataModal);
+if (cancelDeleteDataBtn) cancelDeleteDataBtn.addEventListener("click", closeDeleteDataModal);
 
-if (cancelDeleteDataBtn) {
-  cancelDeleteDataBtn.addEventListener("click", closeDeleteDataModal);
-}
-
-// The red button only turns on once the person types DELETE
 if (deleteDataConfirmField) {
   deleteDataConfirmField.addEventListener("input", () => {
     if (confirmDeleteDataBtn) {
@@ -639,7 +585,6 @@ if (confirmDeleteDataBtn) {
       return;
     }
 
-    // Done. The account no longer exists, so clear the saved login on this device.
     isDeletingData = false;
     if (deleteDataModal) deleteDataModal.classList.remove("active");
     signedOutNotice = "Your data has been deleted.";
@@ -648,11 +593,10 @@ if (confirmDeleteDataBtn) {
 }
 
 // ============================================================
-// Admin Screen: list users, add and remove moderators
+// Admin Screen
 // ============================================================
 async function loadAdminUsers() {
   if (!usersTableBody) return;
-
   const { data: users, error } = await supabaseClient
     .from("profiles")
     .select("id, username, role")
@@ -662,7 +606,6 @@ async function loadAdminUsers() {
     showMsg(`Error loading users: ${error.message}`);
     return;
   }
-
   if (!users || users.length === 0) {
     usersTableBody.innerHTML = `<tr><td colspan="3">No users yet.</td></tr>`;
     return;
@@ -684,19 +627,16 @@ async function loadAdminUsers() {
   }).join("");
 }
 
-// Change a user's role through the admin-only database function set_user_role
 async function setUserRole(username, newRole) {
   clearMsg();
   const { error } = await supabaseClient.rpc("set_user_role", {
     target_username: username,
     new_role: newRole
   });
-
   if (error) {
     showMsg(`Could not change role: ${error.message}`);
     return;
   }
-
   showMsg(newRole === "moderator" ? `@${username} is now a moderator.` : `@${username} is no longer a moderator.`, false);
   loadAdminUsers();
 }
@@ -721,7 +661,6 @@ if (usersTableBody) {
   });
 }
 
-// "Are you sure?" popup before removing a moderator
 function openRemoveModModal(username) {
   moderatorToRemove = username;
   if (removeModText) {
@@ -732,7 +671,7 @@ function openRemoveModModal(username) {
     confirmRemoveModBtn.innerText = "Remove moderator";
   }
   if (removeModModal) removeModModal.classList.add("active");
-  if (cancelRemoveModBtn) cancelRemoveModBtn.focus(); // the safe choice is selected first
+  if (cancelRemoveModBtn) cancelRemoveModBtn.focus();
 }
 
 function closeRemoveModModal() {
@@ -740,9 +679,7 @@ function closeRemoveModModal() {
   if (removeModModal) removeModModal.classList.remove("active");
 }
 
-if (cancelRemoveModBtn) {
-  cancelRemoveModBtn.addEventListener("click", closeRemoveModModal);
-}
+if (cancelRemoveModBtn) cancelRemoveModBtn.addEventListener("click", closeRemoveModModal);
 
 if (confirmRemoveModBtn) {
   confirmRemoveModBtn.addEventListener("click", async () => {
@@ -756,10 +693,8 @@ if (confirmRemoveModBtn) {
 }
 
 // ============================================================
-// Dashboard
+// Dashboard Tabs
 // ============================================================
-
-// Dashboard Tab Switching
 if (tabPublic && tabPrivate) {
   tabPublic.addEventListener("click", () => {
     tabPublic.classList.add("active");
@@ -776,74 +711,391 @@ if (tabPublic && tabPrivate) {
   });
 }
 
-// Upload Form Handler with Validation
-if (sourceReviewForm) {
-  sourceReviewForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    sourceReviewResult.hidden = true;
-    sourceReviewStatus.className = "message";
-    sourceReviewStatus.textContent = "";
+// ============================================================
+// Personalized AI Study Plan Builder (calls Supabase Edge Function)
+// ============================================================
+function setPlannerStatus(type, text) {
+  if (!studyPlannerStatus) return;
+  studyPlannerStatus.className = type ? `message ${type}` : "message";
+  studyPlannerStatus.textContent = text || "";
+}
 
-    if (!currentUser) {
-      sourceReviewStatus.className = "message error";
-      sourceReviewStatus.textContent = "Please sign in before reviewing a source.";
-      return;
+function isAllowedPlannerFile(file) {
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const mime = (file.type || '').toLowerCase();
+  if (PLANNER_ALLOWED_EXTENSIONS.includes(ext)) return true;
+  return (
+    mime.startsWith("image/") ||
+    mime.startsWith("audio/") ||
+    mime.startsWith("video/") ||
+    mime === "application/pdf" ||
+    mime === "text/plain" ||
+    mime === "text/markdown" ||
+    mime === "text/csv" ||
+    mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  );
+}
+
+function renderPlannerFiles() {
+  if (!plannerFilesList) return;
+  if (plannerSelectedFiles.length === 0) {
+    plannerFilesList.innerHTML = "";
+    return;
+  }
+
+  plannerFilesList.innerHTML = plannerSelectedFiles
+    .map((item, idx) => `
+      <div class="planner-file-item">
+        <div class="planner-file-head">
+          <div>
+            <span class="planner-file-name">${escapeHtml(item.file.name)}</span>
+            <span class="planner-file-meta">(${escapeHtml(formatBytes(item.file.size))})</span>
+          </div>
+          <button type="button" class="secondary small-btn" data-remove-planner-file="${idx}">Remove</button>
+        </div>
+        <input
+          type="text"
+          maxlength="300"
+          data-planner-file-note="${idx}"
+          value="${escapeHtml(item.note || '')}"
+          placeholder="Optional note for this file (e.g. Focus on chapters 3–5)"
+        >
+      </div>
+    `)
+    .join("");
+}
+
+function getPlanProgressKey(plan) {
+  if (!plan) return "";
+  return `${(plan.subject || "").toLowerCase()}::${plan.examDate || ""}`;
+}
+
+function loadCompletedSessions(plan) {
+  try {
+    const raw = localStorage.getItem(PLANNER_PROGRESS_STORAGE_KEY);
+    if (!raw) return new Set();
+    const map = JSON.parse(raw);
+    const list = map[getPlanProgressKey(plan)];
+    return new Set(Array.isArray(list) ? list : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveCompletedSessions(plan) {
+  try {
+    const raw = localStorage.getItem(PLANNER_PROGRESS_STORAGE_KEY);
+    const map = raw ? JSON.parse(raw) : {};
+    map[getPlanProgressKey(plan)] = Array.from(completedSessionIds);
+    localStorage.setItem(PLANNER_PROGRESS_STORAGE_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+function formatPlanForClipboard(plan) {
+  const lines = [
+    `STUDY PLAN: ${plan.subject}`,
+    `Exam Date: ${plan.examDate} (${plan.daysUntilExam} days left)`,
+    "",
+    `Pacing: ${plan.pacingSummary}`,
+    `Strategy: ${plan.strategyOverview}`,
+    ""
+  ];
+  if (Array.isArray(plan.sessions) && plan.sessions.length > 0) {
+    lines.push("SCHEDULE:");
+    plan.sessions.forEach((s, idx) => {
+      const done = completedSessionIds.has(s.id) ? "[x]" : "[ ]";
+      lines.push(`${done} ${idx + 1}. ${s.date} — ${s.topic} (${s.phase}, ${s.durationMinutes} min)`);
+      if (Array.isArray(s.assignedSources) && s.assignedSources.length > 0) {
+        lines.push(`    Sources: ${s.assignedSources.join(", ")}`);
+      }
+      if (Array.isArray(s.activities) && s.activities.length > 0) {
+        lines.push(`    Activities: ${s.activities.join("; ")}`);
+      }
+    });
+  }
+  return lines.join("\n");
+}
+
+function renderGeneratedPlan(plan) {
+  if (!studyPlannerResult) return;
+
+  const sessions = Array.isArray(plan.sessions) ? plan.sessions : [];
+  const totalCount = sessions.length;
+  const doneCount = sessions.filter((s) => completedSessionIds.has(s.id)).length;
+
+  const priorityHtml = Array.isArray(plan.priorityTopics) && plan.priorityTopics.length > 0
+    ? `
+      <div style="margin-bottom: 1rem;">
+        <strong>Priority Topics:</strong>
+        <div class="plan-tags">
+          ${plan.priorityTopics.map((topic) => `<span class="plan-tag">${escapeHtml(topic)}</span>`).join("")}
+        </div>
+      </div>`
+    : "";
+
+  const sourceMapHtml = Array.isArray(plan.sourceMapping) && plan.sourceMapping.length > 0
+    ? `
+      <div class="plan-summary-box">
+        <strong>How to Use Your Uploaded Sources:</strong>
+        <ul style="margin-left: 1.2rem; margin-top: 0.4rem;">
+          ${plan.sourceMapping.map((m) => `<li><strong>${escapeHtml(m.sourceLabel)}:</strong> ${escapeHtml(m.howToUse)}</li>`).join("")}
+        </ul>
+      </div>`
+    : "";
+
+  const sessionsHtml = sessions.length > 0
+    ? sessions.map((s) => {
+        const isDone = completedSessionIds.has(s.id);
+        const objectives = Array.isArray(s.objectives) ? s.objectives : [];
+        const activities = Array.isArray(s.activities) ? s.activities : [];
+        const assignedSources = Array.isArray(s.assignedSources) ? s.assignedSources : [];
+
+        return `
+          <div class="plan-session-card ${isDone ? "completed" : ""}">
+            <div class="plan-session-top">
+              <label class="plan-session-check">
+                <input type="checkbox" data-session-toggle="${escapeHtml(s.id)}" ${isDone ? "checked" : ""}>
+                <div>
+                  <div style="font-weight: 700; font-size: 0.98rem;">${escapeHtml(s.topic)}</div>
+                  <div class="plan-session-meta">${escapeHtml(s.date)} &middot; ${escapeHtml(s.phase)} &middot; ${escapeHtml(String(s.durationMinutes))} min</div>
+                </div>
+              </label>
+            </div>
+            ${assignedSources.length > 0 ? `<div style="font-size: 0.84rem; margin-bottom: 0.4rem;"><strong>Sources:</strong> ${assignedSources.map((src) => escapeHtml(src)).join(", ")}</div>` : ""}
+            <div class="plan-session-lists">
+              <div>
+                <strong>Objectives</strong>
+                <ul>${objectives.map((o) => `<li>${escapeHtml(o)}</li>`).join("")}</ul>
+              </div>
+              <div>
+                <strong>Activities</strong>
+                <ul>${activities.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>
+              </div>
+            </div>
+          </div>`;
+      }).join("")
+    : `<p style="color: var(--text-muted); font-size: 0.9rem;">No dated sessions returned.</p>`;
+
+  const checklistHtml = Array.isArray(plan.examReadinessChecklist) && plan.examReadinessChecklist.length > 0
+    ? `
+      <div class="plan-summary-box" style="margin-top: 1rem; margin-bottom: 0;">
+        <strong>Pre-Exam Readiness Checklist:</strong>
+        <ul style="margin-left: 1.2rem; margin-top: 0.4rem;">
+          ${plan.examReadinessChecklist.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+        </ul>
+      </div>`
+    : "";
+
+  studyPlannerResult.innerHTML = `
+    <div class="plan-header">
+      <div>
+        <h4 style="font-size: 1.15rem; margin-bottom: 0.2rem;">${escapeHtml(plan.subject)}</h4>
+        <div class="plan-session-meta">
+          Exam Date: ${escapeHtml(plan.examDate)} (${escapeHtml(String(plan.daysUntilExam))} day${plan.daysUntilExam === 1 ? "" : "s"} left) &middot; ${doneCount}/${totalCount} sessions completed
+        </div>
+      </div>
+      <button type="button" class="secondary small-btn" id="copy-study-plan-btn">Copy Plan</button>
+    </div>
+
+    <div class="plan-summary-box">
+      <p><strong>Pacing:</strong> ${escapeHtml(plan.pacingSummary)}</p>
+      <p><strong>Strategy:</strong> ${escapeHtml(plan.strategyOverview)}</p>
+    </div>
+
+    ${priorityHtml}
+    ${sourceMapHtml}
+
+    <h4 style="margin: 1rem 0 0.5rem;">Dated Study Schedule</h4>
+    <div class="plan-sessions-list">${sessionsHtml}</div>
+
+    ${checklistHtml}
+  `;
+
+  studyPlannerResult.hidden = false;
+}
+
+if (plannerExamDateInput) {
+  const today = new Date();
+  plannerExamDateInput.min = today.toISOString().slice(0, 10);
+  if (!plannerExamDateInput.value) {
+    const defaultExam = new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000);
+    plannerExamDateInput.value = defaultExam.toISOString().slice(0, 10);
+  }
+}
+
+if (plannerFilesInput) {
+  plannerFilesInput.addEventListener("change", () => {
+    setPlannerStatus("", "");
+    const files = Array.from(plannerFilesInput.files || []);
+    for (const file of files) {
+      if (plannerSelectedFiles.length >= MAX_PLANNER_FILES) {
+        setPlannerStatus("error", `You can attach up to ${MAX_PLANNER_FILES} source files at once.`);
+        break;
+      }
+      if (!isAllowedPlannerFile(file)) {
+        setPlannerStatus("error", `Unsupported file type: "${file.name}". Allowed: PDF, DOCX, TXT, MD, CSV, images, audio, and video.`);
+        continue;
+      }
+      if (file.size > MAX_PLANNER_FILE_BYTES) {
+        setPlannerStatus("error", `"${file.name}" (${formatBytes(file.size)}) exceeds the 50 MB limit.`);
+        continue;
+      }
+      plannerSelectedFiles.push({ file, note: "" });
     }
+    plannerFilesInput.value = "";
+    renderPlannerFiles();
+  });
+}
 
-    if (sourceReviewBtn) sourceReviewBtn.disabled = true;
-    sourceReviewStatus.className = "message info";
-    sourceReviewStatus.textContent = "Reviewing citation details with AI...";
+if (plannerFilesList) {
+  plannerFilesList.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-remove-planner-file]");
+    if (!btn) return;
+    const idx = Number(btn.dataset.removePlannerFile);
+    if (!Number.isNaN(idx)) {
+      plannerSelectedFiles.splice(idx, 1);
+      renderPlannerFiles();
+    }
+  });
 
-    try {
-      const { data, error } = await supabaseClient.functions.invoke("review-source", {
-        body: {
-          title: document.getElementById("source-title").value.trim(),
-          url: document.getElementById("source-url").value.trim(),
-          author: document.getElementById("source-author").value.trim(),
-          publisher: document.getElementById("source-publisher").value.trim(),
-          publicationDate: document.getElementById("source-date").value,
-          subject: document.getElementById("source-subject").value.trim(),
-        },
-      });
-
-      if (error) {
-        let message = error.message;
-        if (error.context instanceof Response) {
-          const details = await error.context.json().catch(() => null);
-          if (typeof details?.error === "string") message = details.error;
-        }
-        throw new Error(message);
-      }
-
-      if (
-        !data ||
-        typeof data.rating !== "string" ||
-        typeof data.summary !== "string" ||
-        !Array.isArray(data.strengths) ||
-        !Array.isArray(data.concerns)
-      ) {
-        throw new Error("The AI returned an incomplete source review. Please try again.");
-      }
-
-      document.getElementById("source-review-rating").textContent = data.rating;
-      document.getElementById("source-review-summary").textContent = data.summary;
-      document.getElementById("source-review-strengths").textContent =
-        data.strengths.join(" · ") || "No clear positive indicators from the details provided.";
-      document.getElementById("source-review-concerns").textContent =
-        data.concerns.join(" · ") || "No specific cautions identified from the details provided.";
-      sourceReviewResult.hidden = false;
-      sourceReviewStatus.className = "message";
-      sourceReviewStatus.textContent = "";
-    } catch (err) {
-      sourceReviewStatus.className = "message error";
-      sourceReviewStatus.textContent =
-        `Source review failed: ${err.message || "Please try again."}`;
-    } finally {
-      if (sourceReviewBtn) sourceReviewBtn.disabled = false;
+  plannerFilesList.addEventListener("input", (e) => {
+    const input = e.target.closest("input[data-planner-file-note]");
+    if (!input) return;
+    const idx = Number(input.dataset.plannerFileNote);
+    if (!Number.isNaN(idx) && plannerSelectedFiles[idx]) {
+      plannerSelectedFiles[idx].note = input.value;
     }
   });
 }
 
+if (studyPlannerResult) {
+  studyPlannerResult.addEventListener("change", (e) => {
+    const cb = e.target.closest("input[data-session-toggle]");
+    if (!cb || !currentGeneratedPlan) return;
+    const id = cb.dataset.sessionToggle;
+    if (cb.checked) completedSessionIds.add(id);
+    else completedSessionIds.delete(id);
+    saveCompletedSessions(currentGeneratedPlan);
+    renderGeneratedPlan(currentGeneratedPlan);
+  });
+
+  studyPlannerResult.addEventListener("click", async (e) => {
+    const copyBtn = e.target.closest("#copy-study-plan-btn");
+    if (!copyBtn || !currentGeneratedPlan) return;
+    try {
+      await navigator.clipboard.writeText(formatPlanForClipboard(currentGeneratedPlan));
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => {
+        if (document.body.contains(copyBtn)) copyBtn.textContent = "Copy Plan";
+      }, 2000);
+    } catch {
+      setPlannerStatus("error", "Could not copy to clipboard.");
+    }
+  });
+}
+
+if (studyPlannerForm) {
+  studyPlannerForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (studyPlannerResult) studyPlannerResult.hidden = true;
+    setPlannerStatus("", "");
+
+    if (!currentUser) {
+      setPlannerStatus("error", "Please sign in before generating a study plan.");
+      return;
+    }
+
+    const subject = document.getElementById("planner-subject").value.trim();
+    const examDate = document.getElementById("planner-exam-date").value;
+    const hoursPerDay = document.getElementById("planner-hours-per-day").value;
+    const studyDaysPerWeek = document.getElementById("planner-days-per-week").value;
+    const studyStyle = document.getElementById("planner-style").value;
+    const contentNotes = document.getElementById("planner-content-notes").value.trim();
+    const weakAreas = document.getElementById("planner-weak-areas").value.trim();
+
+    if (!subject || !examDate) {
+      setPlannerStatus("error", "Please enter your subject and exam date.");
+      return;
+    }
+
+    if (!contentNotes && plannerSelectedFiles.length === 0) {
+      setPlannerStatus("error", "Please upload at least one source file (up to 50 MB) or paste your study content.");
+      return;
+    }
+
+    const { data: sessionData, error: sessionErr } = await supabaseClient.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+    if (sessionErr || !accessToken) {
+      setPlannerStatus("error", "Please sign in again before generating a study plan.");
+      return;
+    }
+
+    if (studyPlannerBtn) studyPlannerBtn.disabled = true;
+    setPlannerStatus("info", "Reading your files and building a dated study plan with AI...");
+
+    try {
+      const formData = new FormData();
+      formData.append("subject", subject);
+      formData.append("examDate", examDate);
+      formData.append("hoursPerDay", String(hoursPerDay || "2"));
+      formData.append("studyDaysPerWeek", String(studyDaysPerWeek || "5"));
+      formData.append("studyStyle", studyStyle || "Balanced Review");
+      formData.append("contentNotes", contentNotes);
+      formData.append("weakAreas", weakAreas);
+      formData.append(
+        "fileNotesJson",
+        JSON.stringify(plannerSelectedFiles.map((item) => item.note || ""))
+      );
+      for (const item of plannerSelectedFiles) {
+        formData.append("sourceFiles", item.file);
+      }
+
+      const response = await fetch(`${SUPABASE_URL}/functions/v1/generate-study-plan`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`
+        },
+        body: formData
+      });
+
+      const rawText = await response.text();
+      let data = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          data?.error ||
+            "The AI service took too long or returned an error. Please try again."
+        );
+      }
+
+      if (!data || !Array.isArray(data.sessions)) {
+        throw new Error("The AI returned an incomplete study plan. Please try again.");
+      }
+
+      currentGeneratedPlan = data;
+      completedSessionIds = loadCompletedSessions(data);
+      renderGeneratedPlan(data);
+      setPlannerStatus("", "");
+    } catch (err) {
+      setPlannerStatus(
+        "error",
+        `Study plan generation failed: ${err.message || "Please try again."}`
+      );
+    } finally {
+      if (studyPlannerBtn) studyPlannerBtn.disabled = false;
+    }
+  });
+}
+
+// ============================================================
+// Study Notes Upload & Listing
+// ============================================================
 if (uploadForm) {
   uploadForm.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -861,7 +1113,6 @@ if (uploadForm) {
       return;
     }
 
-    // 1. File type check
     const fileExt = file.name.split('.').pop().toLowerCase();
     const isMimeVideo = file.type.startsWith('video/');
     const isMimeAudio = file.type.startsWith('audio/');
@@ -871,19 +1122,17 @@ if (uploadForm) {
       return;
     }
 
-    // 2. File size check (10MB limit)
     if (file.size > MAX_FILE_SIZE_BYTES) {
       showMsg(`File size exceeds 10 MB limit. Your file is ${formatBytes(file.size)}.`);
       return;
     }
 
-    // Storage path: [user id]/[timestamp]-[file name]
     const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
     const filePath = `${currentUser.id}/${Date.now()}-${cleanFileName}`;
 
     if (uploadBtn) uploadBtn.disabled = true;
     if (progressContainer) progressContainer.style.display = "block";
-    if (uploadProgressBar) uploadProgressBar.removeAttribute("value"); // moving bar while uploading
+    if (uploadProgressBar) uploadProgressBar.removeAttribute("value");
     if (uploadProgressText) uploadProgressText.innerText = "Uploading...";
 
     try {
@@ -896,7 +1145,6 @@ if (uploadForm) {
         return;
       }
 
-      // Save the record in the database
       const { error: dbError } = await supabaseClient
         .from("study_notes")
         .insert({
@@ -904,7 +1152,7 @@ if (uploadForm) {
           class_title: classTitle,
           topic_unit: topicUnit,
           description: description,
-          file_url: filePath, // path of the file inside the bucket
+          file_url: filePath,
           file_name: file.name,
           file_size: file.size,
           is_public: isPublic
@@ -912,7 +1160,6 @@ if (uploadForm) {
 
       if (dbError) {
         showMsg(`Failed to save record: ${dbError.message}`);
-        // Remove the uploaded file so it is not left without a record
         await supabaseClient.storage.from(BUCKET_NAME).remove([filePath]);
       } else {
         showMsg("File uploaded successfully!", false);
@@ -929,23 +1176,18 @@ if (uploadForm) {
   });
 }
 
-// Get a signed URL (1 hour) for a file in the private bucket
 async function getFileAccessUrl(filePath) {
   if (!filePath) return "";
-
   const { data, error } = await supabaseClient.storage
     .from(BUCKET_NAME)
     .createSignedUrl(filePath, 3600);
-
   if (error || !data?.signedUrl) return "";
   return data.signedUrl;
 }
 
-// Load Dashboard Items
 async function loadDashboardNotes() {
   if (!currentUser) return;
 
-  // Usernames and roles for the "Uploaded by" line
   const { data: profiles, error: profilesError } = await supabaseClient
     .from("profiles")
     .select("id, username, role");
@@ -958,7 +1200,6 @@ async function loadDashboardNotes() {
     });
   }
 
-  // Public notes
   const { data: publicNotes, error: publicError } = await supabaseClient
     .from("study_notes")
     .select("*")
@@ -966,7 +1207,6 @@ async function loadDashboardNotes() {
     .order("created_at", { ascending: false });
   if (publicError) showMsg(`Error loading public materials: ${publicError.message}`);
 
-  // This user's private notes
   const { data: privateNotes, error: privateError } = await supabaseClient
     .from("study_notes")
     .select("*")
@@ -979,12 +1219,8 @@ async function loadDashboardNotes() {
   if (privateNotesList) await renderNotes(privateNotes || [], privateNotesList, profileMap);
 }
 
-// Build the preview for a file based on its extension
 function buildMediaMarkup(fileUrl, fileName) {
-  if (!fileUrl) {
-    return `<p class="file-size">File preview unavailable.</p>`;
-  }
-
+  if (!fileUrl) return `<p class="file-size">File preview unavailable.</p>`;
   const ext = (fileName || '').split('.').pop().toLowerCase();
 
   if (['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) {
@@ -993,7 +1229,6 @@ function buildMediaMarkup(fileUrl, fileName) {
         <img src="${escapeHtml(fileUrl)}" alt="${escapeHtml(fileName)}" loading="lazy">
       </div>`;
   }
-
   if (['mp4', 'webm', 'ogg', 'mov'].includes(ext)) {
     return `
       <div class="media-preview">
@@ -1003,7 +1238,6 @@ function buildMediaMarkup(fileUrl, fileName) {
         </video>
       </div>`;
   }
-
   if (['mp3', 'wav'].includes(ext)) {
     return `
       <div class="media-preview">
@@ -1014,7 +1248,6 @@ function buildMediaMarkup(fileUrl, fileName) {
       </div>`;
   }
 
-  // PDF and Word documents
   return `
     <div style="margin-bottom: 0.75rem;">
       <a href="${escapeHtml(fileUrl)}" target="_blank" rel="noopener noreferrer" class="file-link">
@@ -1023,7 +1256,6 @@ function buildMediaMarkup(fileUrl, fileName) {
     </div>`;
 }
 
-// Render Note Cards
 async function renderNotes(notes, container, profileMap) {
   if (notes.length === 0) {
     container.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem; grid-column: 1 / -1;">No materials found.</p>`;
@@ -1032,10 +1264,8 @@ async function renderNotes(notes, container, profileMap) {
 
   const cardsHtml = await Promise.all(notes.map(async (note) => {
     const isOwner = note.user_id === currentUser.id;
-    // Owners can delete their own notes; moderators and the admin can delete any public note
     const canDelete = isOwner || (note.is_public && isModeratorOrAdmin());
     const deleteLabel = isOwner ? "Delete" : "Remove (moderator)";
-
     const authorProfile = profileMap[note.user_id];
     const author = authorProfile && authorProfile.username
       ? formatUsernameWithBadge(authorProfile.username, authorProfile.role)
@@ -1051,9 +1281,7 @@ async function renderNotes(notes, container, profileMap) {
           <span class="badge">${escapeHtml(note.class_title)}</span>
           <h3>${escapeHtml(note.topic_unit)}</h3>
           <p>${escapeHtml(note.description || 'No description provided.')}</p>
-
           ${mediaMarkup}
-
           <div style="margin-bottom: 0.75rem;">
             <div style="font-weight: 600; font-size: 0.85rem;">${escapeHtml(fileName)}</div>
             ${formattedSize ? `<div class="file-size">Size: ${formattedSize}</div>` : ''}
@@ -1082,7 +1310,6 @@ async function renderNotes(notes, container, profileMap) {
   container.innerHTML = cardsHtml.join('');
 }
 
-// Delete buttons on note cards (one listener per list)
 [publicNotesList, privateNotesList].forEach((list) => {
   if (!list) return;
   list.addEventListener("click", (e) => {
@@ -1092,14 +1319,12 @@ async function renderNotes(notes, container, profileMap) {
       openReportModal(type, reportBtn.dataset.targetId, reportBtn.dataset.targetLabel);
       return;
     }
-
     const btn = e.target.closest("button[data-action='delete-note']");
     if (!btn) return;
     openDeleteModal(btn.dataset.noteId, btn.dataset.filePath, btn.dataset.noteTitle);
   });
 });
 
-// Open Delete Confirmation Modal
 function openDeleteModal(noteId, filePath, noteTitle) {
   noteToDeleteId = noteId;
   noteToDeleteFilePath = filePath;
@@ -1109,22 +1334,17 @@ function openDeleteModal(noteId, filePath, noteTitle) {
       : "You are about to permanently delete this note and its file. This cannot be undone.";
   }
   if (deleteModal) deleteModal.classList.add("active");
-  if (cancelDeleteBtn) cancelDeleteBtn.focus(); // the safe choice is selected first
+  if (cancelDeleteBtn) cancelDeleteBtn.focus();
 }
 
-// Close Delete Confirmation Modal
 function closeDeleteModal() {
   noteToDeleteId = null;
   noteToDeleteFilePath = null;
   if (deleteModal) deleteModal.classList.remove("active");
 }
 
-if (cancelDeleteBtn) {
-  cancelDeleteBtn.addEventListener("click", closeDeleteModal);
-}
+if (cancelDeleteBtn) cancelDeleteBtn.addEventListener("click", closeDeleteModal);
 
-// Confirm Delete: remove the file first, then the database record.
-// (Moderator permission on the file depends on the note record still existing.)
 if (confirmDeleteBtn) {
   confirmDeleteBtn.addEventListener("click", async () => {
     if (!noteToDeleteId) return;
@@ -1156,7 +1376,6 @@ if (confirmDeleteBtn) {
   });
 }
 
-// Make text safe to put inside HTML
 function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, (m) => {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
@@ -1164,7 +1383,7 @@ function escapeHtml(str) {
 }
 
 // ============================================================
-// Reports: the popup students use to report a post or a user
+// Reports
 // ============================================================
 function showReportModalMsg(text) {
   if (!reportModalMsg) return;
@@ -1200,15 +1419,11 @@ if (reportReasonField) {
     if (reportCharCount) reportCharCount.innerText = String(reportReasonField.value.length);
   });
 }
-
-if (cancelReportBtn) {
-  cancelReportBtn.addEventListener("click", closeReportModal);
-}
+if (cancelReportBtn) cancelReportBtn.addEventListener("click", closeReportModal);
 
 if (submitReportBtn) {
   submitReportBtn.addEventListener("click", async () => {
     if (!currentUser || !reportTargetType || !reportTargetId) return;
-
     const reason = reportReasonField.value.trim();
     if (!reason) {
       showReportModalMsg("Please tell us why you are reporting this.");
@@ -1229,12 +1444,8 @@ if (submitReportBtn) {
 
     if (error) {
       submitReportBtn.disabled = false;
-      if (error.code === "23505") {
-        showReportModalMsg("You have already reported this.");
-      } else {
-        console.error("Report error:", error);
-        showReportModalMsg(`Could not submit your report: ${error.message}`);
-      }
+      if (error.code === "23505") showReportModalMsg("You have already reported this.");
+      else showReportModalMsg(`Could not submit your report: ${error.message}`);
       return;
     }
 
@@ -1243,12 +1454,8 @@ if (submitReportBtn) {
   });
 }
 
-// ============================================================
-// Reports: the list moderators and the admin read
-// ============================================================
 async function loadReports() {
   if (!reportsList || !isModeratorOrAdmin()) return;
-
   reportsList.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.75rem;">Loading reports...</p>`;
 
   const { data: reports, error } = await supabaseClient
@@ -1261,13 +1468,11 @@ async function loadReports() {
     showMsg(`Error loading reports: ${error.message}`);
     return;
   }
-
   if (!reports || reports.length === 0) {
     reportsList.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.75rem;">No reports yet.</p>`;
     return;
   }
 
-  // Usernames and roles for reporters and reported users
   const { data: profiles } = await supabaseClient.from("profiles").select("id, username, role");
   const nameMap = {};
   if (profiles) {
@@ -1277,7 +1482,6 @@ async function loadReports() {
   }
   const nameOf = (id) => (nameMap[id] && nameMap[id].username ? formatUsernameWithBadge(nameMap[id].username, nameMap[id].role) : "Unknown user");
 
-  // The posts that were reported
   const postIds = reports.filter((r) => r.target_type === "post").map((r) => r.target_id);
   const noteMap = {};
   if (postIds.length > 0) {
@@ -1291,7 +1495,6 @@ async function loadReports() {
   const itemsHtml = await Promise.all(reports.map(async (r) => {
     const when = new Date(r.created_at).toLocaleString();
     let targetHtml = "";
-
     if (r.target_type === "user") {
       targetHtml = `<div class="report-line">Reported user: <strong>${escapeHtml(nameOf(r.target_id))}</strong></div>`;
     } else {

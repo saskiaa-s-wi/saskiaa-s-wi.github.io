@@ -6,7 +6,6 @@
   <title>Study Notes & Plans Hub</title>
 
   <script>
-    // Apply the saved (or device) light/dark choice before the page paints, so it does not flash
     (function () {
       var theme = null;
       try { theme = localStorage.getItem("study-notes-theme"); } catch (e) {}
@@ -20,19 +19,18 @@
   <style>
     :root {
       color-scheme: light;
-      /* Pond palette, inspired by the water lily painting */
-      --primary: #2a7670;          /* pond teal (the bridge and water) */
+      --primary: #2a7670;
       --primary-hover: #215d58;
-      --on-primary: #ffffff;       /* text on primary buttons */
-      --accent: #d9668a;           /* lily pink */
+      --on-primary: #ffffff;
+      --accent: #d9668a;
       --accent-soft: #fbe6ee;
       --accent-deep: #9b3558;
-      --sage: #a9b878;             /* willow and lily pad green */
-      --bg: #f4f7f0;              /* misty morning */
+      --sage: #a9b878;
+      --bg: #f4f7f0;
       --card-bg: #ffffff;
       --surface-soft: #f6f9f4;
       --surface-hover: #e8f1ea;
-      --text: #1f3330;             /* deep forest */
+      --text: #1f3330;
       --text-muted: #5c716c;
       --placeholder: #667b76;
       --border: #d9e5dd;
@@ -67,7 +65,6 @@
       --shadow-md: 0 6px 14px -3px rgb(31 77 74 / 0.14), 0 2px 5px -2px rgb(31 77 74 / 0.10);
     }
 
-    /* Dark mode: the pond at night */
     :root[data-theme="dark"] {
       color-scheme: dark;
       --primary: #5fc1b6;
@@ -125,6 +122,8 @@
 
     body {
       background-color: var(--bg);
+      background-image: var(--wash);
+      background-attachment: fixed;
       color: var(--text);
       min-height: 100vh;
       display: flex;
@@ -132,74 +131,52 @@
       line-height: 1.5;
     }
 
+    ::selection { background: rgba(217, 102, 138, 0.25); }
+
     header {
-      background: var(--card-bg);
+      background: var(--header-bg);
+      backdrop-filter: blur(6px);
       border-bottom: 1px solid var(--border);
       padding: 1rem 2rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
       position: sticky;
       top: 0;
       z-index: 10;
     }
 
-    header h1 {
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: var(--primary);
-    }
+    header h1 { font-size: 1.25rem; font-weight: 700; color: var(--primary); }
+    header h1::before { content: "\1FAB7"; margin-right: 0.5rem; }
+    header h1, h2, h3 { font-family: Georgia, "Palatino Linotype", Palatino, "Book Antiqua", serif; }
 
-    nav {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
+    nav { display: flex; align-items: center; gap: 0.75rem; }
+    .header-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    ::placeholder { color: var(--placeholder); opacity: 1; }
 
-    .container {
-      max-width: 900px;
-      margin: 2rem auto;
-      padding: 0 1rem;
-      width: 100%;
-      flex: 1;
-    }
+    .container { max-width: 900px; margin: 2rem auto; padding: 0 1rem; width: 100%; flex: 1; }
 
     .screen {
       display: none;
-      background: var(--card-bg);
+      background-color: var(--screen-bg);
+      background-image: linear-gradient(90deg, var(--accent), var(--sage), var(--primary));
+      background-size: 100% 4px;
+      background-repeat: no-repeat;
+      background-position: top;
       padding: 2rem;
-      border-radius: 12px;
+      border-radius: 16px;
       border: 1px solid var(--border);
       box-shadow: var(--shadow-md);
       animation: fadeIn 0.2s ease-in-out;
     }
+    .screen.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
-    .screen.active {
-      display: block;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    h2 {
-      margin-bottom: 1.25rem;
-      font-size: 1.5rem;
-      font-weight: 700;
-    }
-
-    .form-group {
-      margin-bottom: 1.25rem;
-    }
-
-    label {
-      display: block;
-      margin-bottom: 0.375rem;
-      font-weight: 600;
-      font-size: 0.875rem;
-      color: var(--text);
-    }
+    h2 { margin-bottom: 1.25rem; font-size: 1.5rem; font-weight: 700; }
+    .form-group { margin-bottom: 1.25rem; }
+    label { display: block; margin-bottom: 0.375rem; font-weight: 600; font-size: 0.875rem; color: var(--text); }
 
     input[type="text"],
     input[type="email"],
@@ -207,6 +184,8 @@
     input[type="file"],
     input[type="url"],
     input[type="date"],
+    input[type="number"],
+    select,
     textarea {
       width: 100%;
       padding: 0.75rem;
@@ -218,12 +197,7 @@
       transition: border-color 0.15s ease;
     }
 
-    input[type="text"]:focus,
-    input[type="email"]:focus,
-    input[type="password"]:focus,
-    input[type="url"]:focus,
-    input[type="date"]:focus,
-    textarea:focus {
+    input:focus, select:focus, textarea:focus {
       outline: none;
       border-color: var(--primary);
       box-shadow: 0 0 0 3px rgba(42, 118, 112, 0.22);
@@ -243,614 +217,128 @@
       align-items: center;
       justify-content: center;
     }
+    button:hover { background-color: var(--primary-hover); }
+    button:disabled { background-color: var(--disabled-bg); color: var(--disabled-text); cursor: not-allowed; }
+    button.secondary { background-color: transparent; color: var(--text); border: 1px solid var(--border); }
+    button.secondary:hover { background-color: var(--surface-hover); }
+    button.danger { background-color: var(--danger); color: #ffffff; }
+    button.danger:hover { background-color: var(--danger-hover); }
+    button.danger:disabled { background-color: var(--disabled-bg); color: var(--disabled-text); }
 
-    button:hover {
-      background-color: var(--primary-hover);
-    }
+    .github-btn { background-color: var(--github-bg); border: 1px solid var(--github-border); color: #ffffff; width: 100%; margin-top: 1rem; }
+    .github-btn:hover { background-color: var(--github-hover); }
 
-    button:disabled {
-      background-color: var(--disabled-bg);
-      color: var(--disabled-text);
-      cursor: not-allowed;
-    }
+    .divider { text-align: center; margin: 1.5rem 0; position: relative; }
+    .divider::before { content: ""; position: absolute; top: 50%; left: 0; right: 0; border-top: 1px solid var(--border); z-index: 1; }
+    .divider span { background: var(--card-bg); padding: 0 0.75rem; position: relative; z-index: 2; color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; }
 
-    button.secondary {
-      background-color: transparent;
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
+    .message { padding: 0.875rem 1rem; border-radius: 8px; margin-bottom: 1.5rem; display: none; font-size: 0.9rem; font-weight: 500; }
+    .message.error { display: block; background-color: var(--error-bg); color: var(--error); border: 1px solid var(--error-border); }
+    .message.success { display: block; background-color: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
+    .message.info { display: block; background-color: var(--surface-hover); color: var(--text); border: 1px solid var(--border); }
 
-    button.secondary:hover {
-      background-color: var(--surface-hover);
-    }
-
-    button.danger {
-      background-color: var(--danger);
-      color: #ffffff;
-    }
-
-    button.danger:hover {
-      background-color: var(--danger-hover);
-    }
-
-    .github-btn {
-      background-color: var(--github-bg);
-      border: 1px solid var(--github-border);
-      color: #ffffff;
-      width: 100%;
-      margin-top: 1rem;
-    }
-
-    .github-btn:hover {
-      background-color: var(--github-hover);
-    }
-
-    .divider {
-      text-align: center;
-      margin: 1.5rem 0;
-      position: relative;
-    }
-
-    .divider::before {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 0;
-      right: 0;
-      border-top: 1px solid var(--border);
-      z-index: 1;
-    }
-
-    .divider span {
-      background: var(--card-bg);
-      padding: 0 0.75rem;
-      position: relative;
-      z-index: 2;
-      color: var(--text-muted);
-      font-size: 0.85rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .message {
-      padding: 0.875rem 1rem;
-      border-radius: 8px;
-      margin-bottom: 1.5rem;
-      display: none;
-      font-size: 0.9rem;
-      font-weight: 500;
-    }
-
-    .message.error {
-      display: block;
-      background-color: var(--error-bg);
-      color: var(--error);
-      border: 1px solid var(--error-border);
-    }
-
-    .message.success {
-      display: block;
-      background-color: var(--success-bg);
-      color: var(--success);
-      border: 1px solid var(--success-border);
-    }
-
-    .message.info {
-      display: block;
-      background-color: var(--surface-hover);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .source-review-section {
+    /* AI Study Plan Builder */
+    .study-planner-section {
       margin-bottom: 2rem;
       padding: 1.5rem;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface-soft);
-    }
-
-    .source-review-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1rem;
-    }
-
-    .source-review-result {
-      margin-top: 1rem;
-      padding: 1rem;
-      border-radius: 8px;
-      background: var(--surface-hover);
-      border: 1px solid var(--border);
-    }
-
-    .source-review-result[hidden] {
-      display: none;
-    }
-
-    .source-review-result h4 {
-      margin-bottom: 0.5rem;
-    }
-
-    .source-review-result p {
-      margin: 0.5rem 0;
-    }
-
-    .source-review-note {
-      display: block;
-      margin: 0.75rem 0 1rem;
-      color: var(--text-muted);
-      font-size: 0.85rem;
-      line-height: 1.5;
-    }
-
-    @media (max-width: 600px) {
-      .source-review-grid {
-        grid-template-columns: 1fr;
-        gap: 0;
-      }
-    }
-
-    .tabs {
-      display: flex;
-      gap: 1rem;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 1.5rem;
-    }
-
-    .tab {
-      padding: 0.75rem 0.5rem;
-      cursor: pointer;
-      border-bottom: 2px solid transparent;
-      font-weight: 600;
-      color: var(--text-muted);
-      transition: all 0.15s ease;
-    }
-
-    .tab.active {
-      border-color: var(--primary);
-      color: var(--primary);
-    }
-
-    .notes-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 1.25rem;
-      margin-top: 1rem;
-    }
-
-    .note-card {
-      border: 1px solid var(--border);
-      padding: 1.25rem;
-      border-radius: 10px;
-      background: var(--card-bg);
-      box-shadow: var(--shadow-sm);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-
-    .note-card h3 {
-      font-size: 1.1rem;
-      margin-bottom: 0.35rem;
-      font-weight: 700;
-    }
-
-    .note-card .badge {
-      display: inline-block;
-      font-size: 0.75rem;
-      font-weight: 600;
-      background: var(--accent-soft);
-      color: var(--accent-deep);
-      padding: 0.2rem 0.6rem;
-      border-radius: 20px;
-      margin-bottom: 0.5rem;
-      align-self: flex-start;
-    }
-
-    .note-card p {
-      font-size: 0.875rem;
-      color: var(--text-muted);
-      margin-bottom: 1rem;
-    }
-
-    .media-preview {
-      margin-bottom: 1rem;
-      width: 100%;
-      border-radius: 6px;
-      overflow: hidden;
-      background-color: var(--surface-hover);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .media-preview img, 
-    .media-preview video {
-      width: 100%;
-      max-height: 220px;
-      object-fit: contain;
-    }
-
-    .media-preview audio {
-      width: 100%;
-      padding: 0.5rem;
-    }
-
-    .file-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      color: var(--primary);
-      font-weight: 600;
-      text-decoration: none;
-      font-size: 0.9rem;
-      word-break: break-all;
-    }
-
-    .file-link:hover {
-      text-decoration: underline;
-    }
-
-    .file-size {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      margin-top: 0.25rem;
-    }
-
-    .note-card .meta {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      margin-bottom: 1rem;
-    }
-
-    .note-card .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      align-items: center;
-    }
-
-    .checkbox-group {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .checkbox-group input {
-      width: auto;
-      cursor: pointer;
-    }
-
-    progress {
-      width: 100%;
-      height: 10px;
-      border-radius: 5px;
-      margin-top: 0.5rem;
-      appearance: none;
-    }
-
-    progress::-webkit-progress-bar {
-      background-color: var(--border);
-      border-radius: 5px;
-    }
-
-    progress::-webkit-progress-value {
-      background-color: var(--primary);
-      border-radius: 5px;
-    }
-
-    .modal-overlay {
-      display: none;
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      background: var(--overlay);
-      z-index: 100;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .modal-overlay.active {
-      display: flex;
-    }
-
-    .modal-box {
-      background: var(--card-bg);
-      padding: 1.75rem;
       border-radius: 12px;
-      max-width: 420px;
-      width: 90%;
-      box-shadow: var(--shadow-md);
-    }
-
-    .modal-box h3 {
-      font-size: 1.2rem;
-      margin-bottom: 0.5rem;
-    }
-
-    .modal-box p {
-      font-size: 0.9rem;
-      color: var(--text-muted);
-      margin-bottom: 1.5rem;
-    }
-
-    .modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-    }
-    /* Roles and Admin screen */
-    .role-badge {
-      display: none;
-      font-size: 0.7rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding: 0.15rem 0.5rem;
-      border-radius: 999px;
-      background: var(--warn-bg);
-      color: var(--warn-text);
-    }
-
-    .small-btn {
-      font-size: 0.8rem;
-      padding: 0.4rem 0.8rem;
-    }
-
-    .users-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 1rem;
-      font-size: 0.9rem;
-    }
-
-    .users-table th,
-    .users-table td {
-      text-align: left;
-      padding: 0.6rem 0.5rem;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .role-pill {
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 0.15rem 0.55rem;
-      border-radius: 999px;
-      background: var(--surface-hover);
-      color: var(--text-muted);
-    }
-
-    .role-pill.role-moderator {
-      background: var(--mod-bg);
-      color: var(--mod-text);
-    }
-
-    .role-pill.role-admin {
-      background: var(--warn-bg);
-      color: var(--warn-text);
-    }
-
-    /* Report popup and Reports list */
-    .modal-box textarea {
-      margin-bottom: 0.35rem;
-    }
-
-    .modal-msg {
-      display: none;
-      font-size: 0.85rem;
-      color: var(--error);
-      margin-bottom: 0.75rem;
-    }
-
-    .modal-msg.active {
-      display: block;
-    }
-
-    .char-count {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      text-align: right;
-      margin-bottom: 1rem;
-    }
-
-    .report-item {
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1rem;
-      margin-top: 0.75rem;
-      background: var(--card-bg);
-    }
-
-    .report-item .report-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-      margin-bottom: 0.5rem;
-    }
-
-    .report-item .report-type {
-      font-size: 0.7rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding: 0.15rem 0.55rem;
-      border-radius: 999px;
-      background: var(--alert-bg);
-      color: var(--alert-text);
-    }
-
-    .report-item .report-date {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-
-    .report-item .report-reason {
-      font-size: 0.9rem;
       background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.6rem 0.75rem;
-      margin: 0.5rem 0;
-      white-space: pre-wrap;
-      word-break: break-word;
+    }
+    .study-planner-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .study-planner-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .study-planner-note { display: block; margin: 0.5rem 0 1rem; color: var(--text-muted); font-size: 0.85rem; line-height: 1.5; }
+    .planner-files-list { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.75rem; }
+    .planner-file-item { border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; background: var(--card-bg); }
+    .planner-file-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.45rem; flex-wrap: wrap; }
+    .planner-file-name { font-weight: 600; font-size: 0.88rem; word-break: break-word; }
+    .planner-file-meta { font-size: 0.78rem; color: var(--text-muted); }
+    .study-planner-result { margin-top: 1.25rem; padding: 1.25rem; border-radius: 10px; background: var(--card-bg); border: 1px solid var(--border); }
+    .study-planner-result[hidden] { display: none; }
+    .plan-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; padding-bottom: 1rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+    .plan-summary-box { padding: 0.9rem 1rem; border-radius: 8px; background: var(--surface-soft); border: 1px solid var(--border); margin-bottom: 1rem; font-size: 0.92rem; }
+    .plan-summary-box p + p { margin-top: 0.5rem; }
+    .plan-tags { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.5rem; }
+    .plan-tag { font-size: 0.78rem; font-weight: 600; padding: 0.25rem 0.65rem; border-radius: 6px; background: var(--accent-soft); color: var(--accent-deep); }
+    .plan-sessions-list { display: flex; flex-direction: column; gap: 0.85rem; margin-top: 0.75rem; }
+    .plan-session-card { border: 1px solid var(--border); border-radius: 10px; padding: 1rem; background: var(--surface-soft); transition: opacity 0.15s ease, border-color 0.15s ease; }
+    .plan-session-card.completed { opacity: 0.75; border-color: var(--success-border); background: var(--success-bg); }
+    .plan-session-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+    .plan-session-check { display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer; margin-bottom: 0; }
+    .plan-session-check input { width: auto; margin-top: 0.2rem; cursor: pointer; }
+    .plan-session-meta { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+    .plan-session-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.5rem; font-size: 0.87rem; }
+    .plan-session-lists ul { margin-left: 1.15rem; margin-top: 0.25rem; }
+    .plan-session-lists li { margin-bottom: 0.25rem; }
+
+    @media (max-width: 680px) {
+      .study-planner-grid, .study-planner-grid-3, .plan-session-lists { grid-template-columns: 1fr; }
     }
 
-    .report-item .report-line {
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      margin-top: 0.25rem;
-    }
+    .tabs { display: flex; gap: 1rem; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; }
+    .tab { padding: 0.75rem 0.5rem; cursor: pointer; border-bottom: 2px solid transparent; font-weight: 600; color: var(--text-muted); transition: all 0.15s ease; }
+    .tab.active { border-color: var(--accent); color: var(--primary); }
 
-    /* Footer and Privacy Policy page */
-    .site-footer {
-      text-align: center;
-      padding: 1.25rem 1rem 1.75rem;
-      font-size: 0.85rem;
-      color: var(--text-muted);
-    }
+    .notes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; margin-top: 1rem; }
+    .note-card { border: 1px solid var(--border); padding: 1.25rem; border-radius: 14px; background: var(--card-bg); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+    .note-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .note-card h3 { font-size: 1.1rem; margin-bottom: 0.35rem; font-weight: 700; }
+    .note-card .badge { display: inline-block; font-size: 0.75rem; font-weight: 600; background: var(--accent-soft); color: var(--accent-deep); padding: 0.2rem 0.6rem; border-radius: 20px; margin-bottom: 0.5rem; align-self: flex-start; }
+    .note-card p { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 1rem; }
+    .media-preview { margin-bottom: 1rem; width: 100%; border-radius: 6px; overflow: hidden; background-color: var(--surface-hover); display: flex; align-items: center; justify-content: center; }
+    .media-preview img, .media-preview video { width: 100%; max-height: 220px; object-fit: contain; }
+    .media-preview audio { width: 100%; padding: 0.5rem; }
+    .file-link { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--primary); font-weight: 600; text-decoration: none; font-size: 0.9rem; word-break: break-all; }
+    .file-link:hover { text-decoration: underline; }
+    .file-size { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem; }
+    .note-card .meta { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem; }
+    .note-card .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 
-    .site-footer a {
-      color: var(--primary);
-      font-weight: 600;
-      text-decoration: none;
-    }
+    .checkbox-group { display: flex; align-items: center; gap: 0.5rem; }
+    .checkbox-group input { width: auto; cursor: pointer; }
+    progress { width: 100%; height: 10px; border-radius: 5px; margin-top: 0.5rem; appearance: none; }
+    progress::-webkit-progress-bar { background-color: var(--border); border-radius: 5px; }
+    progress::-webkit-progress-value { background-color: var(--primary); border-radius: 5px; }
 
-    .site-footer a:hover {
-      text-decoration: underline;
-    }
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: var(--overlay); z-index: 100; align-items: center; justify-content: center; }
+    .modal-overlay.active { display: flex; }
+    .modal-box { background: var(--card-bg); padding: 1.75rem; border-radius: 16px; border-top: 4px solid var(--accent); max-width: 420px; width: 90%; box-shadow: var(--shadow-md); }
+    .modal-box h3 { font-size: 1.2rem; margin-bottom: 0.5rem; }
+    .modal-box p { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 0.75rem; }
+    .modal-box textarea { margin-bottom: 0.35rem; }
+    .modal-msg { display: none; font-size: 0.85rem; color: var(--error); margin-bottom: 0.75rem; }
+    .modal-msg.active { display: block; }
+    .char-count { font-size: 0.75rem; color: var(--text-muted); text-align: right; margin-bottom: 1rem; }
 
-    .policy h3 {
-      font-size: 1.15rem;
-      font-weight: 700;
-      margin: 1.75rem 0 0.5rem;
-    }
+    .role-badge { display: none; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--warn-bg); color: var(--warn-text); }
+    .small-btn { font-size: 0.8rem; padding: 0.4rem 0.8rem; }
+    .users-table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9rem; }
+    .users-table th, .users-table td { text-align: left; padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--border); }
+    .role-pill { font-size: 0.75rem; font-weight: 600; padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--surface-hover); color: var(--text-muted); }
+    .role-pill.role-moderator { background: var(--mod-bg); color: var(--mod-text); }
+    .role-pill.role-admin { background: var(--warn-bg); color: var(--warn-text); }
 
-    .policy p {
-      font-size: 0.95rem;
-      margin-bottom: 0.75rem;
-    }
+    .report-item { border: 1px solid var(--border); border-radius: 10px; padding: 1rem; margin-top: 0.75rem; background: var(--card-bg); }
+    .report-item .report-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+    .report-item .report-type { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--alert-bg); color: var(--alert-text); }
+    .report-item .report-date { font-size: 0.8rem; color: var(--text-muted); }
+    .report-item .report-reason { font-size: 0.9rem; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.75rem; margin: 0.5rem 0; white-space: pre-wrap; word-break: break-word; }
+    .report-item .report-line { font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem; }
 
-    .policy ul {
-      margin: 0 0 0.75rem 1.25rem;
-    }
+    .site-footer { text-align: center; padding: 1.25rem 1rem 1.75rem; font-size: 0.85rem; color: var(--text-muted); }
+    .site-footer a { color: var(--primary); font-weight: 600; text-decoration: none; }
+    .site-footer a:hover { text-decoration: underline; }
+    .policy h3 { font-size: 1.15rem; font-weight: 700; margin: 1.75rem 0 0.5rem; }
+    .policy p { font-size: 0.95rem; margin-bottom: 0.75rem; }
+    .policy ul { margin: 0 0 0.75rem 1.25rem; }
+    .policy li { font-size: 0.95rem; margin-bottom: 0.5rem; }
+    .policy .updated { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem; }
+    .policy .users-table td:first-child { font-weight: 600; width: 34%; }
 
-    .policy li {
-      font-size: 0.95rem;
-      margin-bottom: 0.5rem;
-    }
-
-    .policy .updated {
-      color: var(--text-muted);
-      font-size: 0.85rem;
-      margin-bottom: 1rem;
-    }
-
-    .policy .users-table td:first-child {
-      font-weight: 600;
-      width: 34%;
-    }
-
-    /* Light and dark mode toggle */
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-
-    ::placeholder {
-      color: var(--placeholder);
-      opacity: 1;
-    }
-
-    /* Delete my data (danger zone) */
-    .danger-zone {
-      margin-top: 2rem;
-      padding: 1.25rem;
-      border: 1px solid var(--error-border);
-      background: var(--error-bg);
-      border-radius: 10px;
-    }
-
-    .danger-zone h3 {
-      font-size: 1.1rem;
-      margin-bottom: 0.5rem;
-      color: var(--error);
-    }
-
-    .danger-zone p {
-      font-size: 0.9rem;
-      color: var(--text);
-      margin-bottom: 1rem;
-    }
-
-    button.danger:disabled {
-      background-color: var(--disabled-bg);
-      color: var(--disabled-text);
-    }
-
-    /* Pond theme: watercolor wash, soft headings, lily touches */
-    body {
-      background-color: var(--bg);
-      background-image: var(--wash);
-      background-attachment: fixed;
-    }
-
-    ::selection {
-      background: rgba(217, 102, 138, 0.25);
-    }
-
-    header {
-      background: var(--header-bg);
-      backdrop-filter: blur(6px);
-      flex-wrap: wrap;
-      gap: 0.75rem;
-    }
-
-    header h1::before {
-      content: "\1FAB7";
-      margin-right: 0.5rem;
-    }
-
-    header h1,
-    h2,
-    h3 {
-      font-family: Georgia, "Palatino Linotype", Palatino, "Book Antiqua", serif;
-    }
-
-    .screen {
-      background-color: var(--screen-bg);
-      background-image: linear-gradient(90deg, var(--accent), var(--sage), var(--primary));
-      background-size: 100% 4px;
-      background-repeat: no-repeat;
-      background-position: top;
-      border-radius: 16px;
-    }
-
-    .tab.active {
-      border-color: var(--accent);
-      color: var(--primary);
-    }
-
-    .note-card {
-      border-radius: 14px;
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    .note-card:hover {
-      transform: translateY(-2px);
-      box-shadow: var(--shadow-md);
-    }
-
-    .modal-box {
-      border-radius: 16px;
-      border-top: 4px solid var(--accent);
-    }
+    .danger-zone { margin-top: 2rem; padding: 1.25rem; border: 1px solid var(--error-border); background: var(--error-bg); border-radius: 10px; }
+    .danger-zone h3 { font-size: 1.1rem; margin-bottom: 0.5rem; color: var(--error); }
+    .danger-zone p { font-size: 0.9rem; color: var(--text); margin-bottom: 1rem; }
   </style>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -919,46 +407,72 @@
     <div id="dashboard-screen" class="screen">
       <h2>Study Dashboard</h2>
 
-      <section class="source-review-section">
-        <h3 style="margin-bottom: 0.5rem; font-size: 1.1rem; font-weight: 700;">Check a Source with AI</h3>
-        <p>Get a preliminary opinion on whether a source looks suitable for your subject.</p>
-        <form id="source-review-form">
-          <div class="source-review-grid">
+      <section class="study-planner-section">
+        <h3 style="margin-bottom: 0.5rem; font-size: 1.15rem; font-weight: 700;">Personalized AI Study Plan Builder</h3>
+        <p style="margin-bottom: 1rem; color: var(--text-muted); font-size: 0.92rem;">
+          Enter your subject, exam date, study schedule, and upload up to 8 downloaded source files (up to 50 MB each) to build a day-by-day study schedule.
+        </p>
+
+        <form id="study-planner-form">
+          <div class="study-planner-grid">
             <div class="form-group">
-              <label for="source-title">Source title</label>
-              <input type="text" id="source-title" maxlength="200" required placeholder="Article, book, or page title">
+              <label for="planner-subject">Subject / Course</label>
+              <input type="text" id="planner-subject" maxlength="240" required placeholder="e.g. AP Biology, Linear Algebra">
             </div>
             <div class="form-group">
-              <label for="source-url">Source URL (HTTPS)</label>
-              <input type="url" id="source-url" maxlength="2048" required placeholder="https://...">
-            </div>
-            <div class="form-group">
-              <label for="source-author">Author (optional)</label>
-              <input type="text" id="source-author" maxlength="200">
-            </div>
-            <div class="form-group">
-              <label for="source-publisher">Publisher / organization (optional)</label>
-              <input type="text" id="source-publisher" maxlength="200">
-            </div>
-            <div class="form-group">
-              <label for="source-date">Publication date (optional)</label>
-              <input type="date" id="source-date">
-            </div>
-            <div class="form-group">
-              <label for="source-subject">Subject or topic (optional)</label>
-              <input type="text" id="source-subject" maxlength="200" placeholder="e.g. Biology: cell division">
+              <label for="planner-exam-date">Exam Date</label>
+              <input type="date" id="planner-exam-date" required>
             </div>
           </div>
-          <small class="source-review-note">Only these citation details are sent to Google Gemini; URL query strings and fragments are removed first. The page and uploaded files are not read. AI feedback is preliminary, may be wrong, and does not verify facts or open the link. Don’t include private information.</small>
-          <button type="submit" id="source-review-btn">Review Source</button>
-          <div id="source-review-status" class="message" role="status" aria-live="polite"></div>
+
+          <div class="study-planner-grid-3">
+            <div class="form-group">
+              <label for="planner-hours-per-day">Hours / Study Day</label>
+              <input type="number" id="planner-hours-per-day" min="0.5" max="12" step="0.5" value="2">
+            </div>
+            <div class="form-group">
+              <label for="planner-days-per-week">Study Days / Week</label>
+              <input type="number" id="planner-days-per-week" min="1" max="7" step="1" value="5">
+            </div>
+            <div class="form-group">
+              <label for="planner-style">Study Style</label>
+              <select id="planner-style">
+                <option value="Balanced Review">Balanced Review</option>
+                <option value="Active Recall & Practice Problems">Active Recall &amp; Practice</option>
+                <option value="Concept First + Flashcards">Concept First + Flashcards</option>
+                <option value="Intensive Exam Crunch">Intensive Exam Crunch</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="planner-files">Upload Downloaded Source Files (Optional, Max 50 MB each, up to 8 files)</label>
+            <input type="file" id="planner-files" multiple accept=".pdf,.docx,.txt,.md,.csv,.jpg,.jpeg,.png,.webp,.gif,.mp3,.wav,.m4a,.ogg,.mp4,.webm,.mov,image/*,audio/*,video/*">
+            <small style="color: var(--text-muted); font-size: 0.8rem; display: block; margin-top: 0.35rem;">
+              PDF, Word (.docx), TXT, MD, CSV, images, audio, or video.
+            </small>
+            <div id="planner-files-list" class="planner-files-list"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="planner-content-notes">Syllabus, Chapters, or Study Notes (Optional if uploading files)</label>
+            <textarea id="planner-content-notes" rows="3" maxlength="12000" placeholder="Paste topics, chapter list, or syllabus notes..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="planner-weak-areas">Priority Weak Areas (Optional)</label>
+            <textarea id="planner-weak-areas" rows="2" maxlength="1500" placeholder="Topics you find hardest or want to review earlier..."></textarea>
+          </div>
+
+          <small class="study-planner-note">
+            Your uploaded source files and study notes are sent to Google Gemini via Supabase only to build your dated study schedule. Don’t upload sensitive personal information.
+          </small>
+
+          <button type="submit" id="study-planner-btn">Generate Study Plan</button>
+          <div id="study-planner-status" class="message" style="margin-top: 1rem; margin-bottom: 0;" role="status" aria-live="polite"></div>
         </form>
-        <div id="source-review-result" class="source-review-result" role="status" aria-live="polite" hidden>
-          <h4>AI assessment: <span id="source-review-rating"></span></h4>
-          <p id="source-review-summary"></p>
-          <p><strong>Positive signs:</strong> <span id="source-review-strengths"></span></p>
-          <p><strong>Cautions:</strong> <span id="source-review-concerns"></span></p>
-        </div>
+
+        <div id="study-planner-result" class="study-planner-result" role="status" aria-live="polite" hidden></div>
       </section>
       
       <!-- Upload Section -->
@@ -1061,17 +575,17 @@
 
     <div id="privacy-screen" class="screen policy">
       <h2>Privacy Policy</h2>
-      <p class="updated">Last updated: December 13, 2026</p>
+      <p class="updated">Last updated: December 15, 2026</p>
 
       <p>Study Notes &amp; Plans Hub is a student project for sharing study guides and notes. This page explains what information the app collects, how it is used, and the choices you have.</p>
 
       <h3>What we collect</h3>
       <table class="users-table">
         <tbody>
-          <tr><td>Account details</td><td>Your email address and password (the password is stored securely by our sign-in provider and we cannot read it). If you sign in with GitHub, we receive your GitHub account email.</td></tr>
+          <tr><td>Account details</td><td>Your email address and password (stored securely by Supabase), or your GitHub account email if you sign in with GitHub.</td></tr>
           <tr><td>Profile</td><td>The username you choose, your role (user, moderator or admin), and your light or dark mode choice.</td></tr>
           <tr><td>Study notes</td><td>The class title, topic, description, file name, file size, the file itself, whether the note is public or private, and the date you uploaded it.</td></tr>
-          <tr><td>AI source review</td><td>If you use the source checker, the citation details you enter (title, URL without its query string or fragment, author, publisher, publication date, and subject) are sent to Google Gemini for a preliminary assessment. Uploaded files and page contents are not sent. The assessment is not saved by this app.</td></tr>
+          <tr><td>AI study planner</td><td>If you use the AI Study Plan Builder, the subject, exam date, study availability, pasted notes, and any source files you upload to the planner are sent via Supabase to Google Gemini to generate your schedule. Your browser saves session checkboxes locally.</td></tr>
           <tr><td>Reports</td><td>If you report a post or a user, we store your report, the reason you wrote, and who made it.</td></tr>
         </tbody>
       </table>
@@ -1085,18 +599,18 @@
       </ul>
 
       <h3>How we use your information</h3>
-      <p>We use it only to run the app: to sign you in, show your notes, let you share notes with other students, keep the community safe, and provide an optional AI source assessment. We do not sell your information and we do not show ads. Google Gemini processes citation details under its own terms when you choose to use the checker.</p>
+      <p>We use it only to run the app: to sign you in, show your notes, let you share notes with other students, keep the community safe, and build an optional personalized study plan. We do not sell your information and we do not show ads.</p>
 
       <h3>Services we rely on</h3>
       <ul>
-        <li><strong>Supabase</strong> stores accounts, notes and files.</li>
-        <li><strong>Google Gemini</strong> processes citation details when you request an AI source review.</li>
+        <li><strong>Supabase</strong> stores accounts, notes, files, and runs the AI Edge Function.</li>
+        <li><strong>Google Gemini</strong> processes your planner details and uploaded source files when you request an AI study plan.</li>
         <li><strong>GitHub</strong> provides the optional GitHub sign-in and hosts this website.</li>
-        <li><strong>jsDelivr</strong> delivers a code library the page needs to work.</li>
+        <li><strong>jsDelivr</strong> delivers the Supabase client library the page needs to work.</li>
       </ul>
 
       <h3>Cookies and local storage</h3>
-      <p>Your browser keeps a sign-in session so you stay signed in when you refresh the page, and it remembers your light or dark mode choice. We do not use tracking or advertising cookies.</p>
+      <p>Your browser keeps a sign-in session, light/dark mode choice, and study plan checkboxes. We do not use tracking or advertising cookies.</p>
 
       <h3>Your choices</h3>
       <ul>
@@ -1104,9 +618,6 @@
         <li>You can delete any of your own notes at any time.</li>
         <li>You can delete your account and everything you uploaded using <strong>Delete my data</strong> in Settings.</li>
       </ul>
-
-      <h3>Changes to this policy</h3>
-      <p>If this policy changes, the date at the top of this page will be updated.</p>
 
       <button type="button" class="secondary" id="privacy-back-btn" style="margin-top: 1rem;">Back</button>
     </div>
