@@ -63,6 +63,10 @@ const uploadBtn = document.getElementById("upload-btn");
 const progressContainer = document.getElementById("progress-container");
 const uploadProgressBar = document.getElementById("upload-progress-bar");
 const uploadProgressText = document.getElementById("upload-progress-text");
+const sourceReviewForm = document.getElementById("source-review-form");
+const sourceReviewBtn = document.getElementById("source-review-btn");
+const sourceReviewStatus = document.getElementById("source-review-status");
+const sourceReviewResult = document.getElementById("source-review-result");
 
 const tabPublic = document.getElementById("tab-public");
 const tabPrivate = document.getElementById("tab-private");
@@ -773,6 +777,73 @@ if (tabPublic && tabPrivate) {
 }
 
 // Upload Form Handler with Validation
+if (sourceReviewForm) {
+  sourceReviewForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    sourceReviewResult.hidden = true;
+    sourceReviewStatus.className = "message";
+    sourceReviewStatus.textContent = "";
+
+    if (!currentUser) {
+      sourceReviewStatus.className = "message error";
+      sourceReviewStatus.textContent = "Please sign in before reviewing a source.";
+      return;
+    }
+
+    if (sourceReviewBtn) sourceReviewBtn.disabled = true;
+    sourceReviewStatus.className = "message info";
+    sourceReviewStatus.textContent = "Reviewing citation details with AI...";
+
+    try {
+      const { data, error } = await supabaseClient.functions.invoke("review-source", {
+        body: {
+          title: document.getElementById("source-title").value.trim(),
+          url: document.getElementById("source-url").value.trim(),
+          author: document.getElementById("source-author").value.trim(),
+          publisher: document.getElementById("source-publisher").value.trim(),
+          publicationDate: document.getElementById("source-date").value,
+          subject: document.getElementById("source-subject").value.trim(),
+        },
+      });
+
+      if (error) {
+        let message = error.message;
+        if (error.context instanceof Response) {
+          const details = await error.context.json().catch(() => null);
+          if (typeof details?.error === "string") message = details.error;
+        }
+        throw new Error(message);
+      }
+
+      if (
+        !data ||
+        typeof data.rating !== "string" ||
+        typeof data.summary !== "string" ||
+        !Array.isArray(data.strengths) ||
+        !Array.isArray(data.concerns)
+      ) {
+        throw new Error("The AI returned an incomplete source review. Please try again.");
+      }
+
+      document.getElementById("source-review-rating").textContent = data.rating;
+      document.getElementById("source-review-summary").textContent = data.summary;
+      document.getElementById("source-review-strengths").textContent =
+        data.strengths.join(" · ") || "No clear positive indicators from the details provided.";
+      document.getElementById("source-review-concerns").textContent =
+        data.concerns.join(" · ") || "No specific cautions identified from the details provided.";
+      sourceReviewResult.hidden = false;
+      sourceReviewStatus.className = "message";
+      sourceReviewStatus.textContent = "";
+    } catch (err) {
+      sourceReviewStatus.className = "message error";
+      sourceReviewStatus.textContent =
+        `Source review failed: ${err.message || "Please try again."}`;
+    } finally {
+      if (sourceReviewBtn) sourceReviewBtn.disabled = false;
+    }
+  });
+}
+
 if (uploadForm) {
   uploadForm.addEventListener("submit", async (e) => {
     e.preventDefault();

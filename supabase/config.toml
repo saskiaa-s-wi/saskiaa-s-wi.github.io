@@ -1,0 +1,4 @@
+project_id = "kaipngywmwrgscruuzaz"
+
+[functions.review-source]
+verify_jwt = true
