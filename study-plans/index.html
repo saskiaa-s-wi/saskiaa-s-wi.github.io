@@ -273,6 +273,150 @@
 
     @media (max-width: 680px) {
       .study-planner-grid, .study-planner-grid-3, .plan-session-lists { grid-template-columns: 1fr; }
+
+      /* Mobile Header: keep website title & username visible, collapse buttons into a 3-line folder menu */
+      header {
+        padding: 0.85rem 1rem;
+        flex-wrap: nowrap;
+        align-items: center;
+        justify-content: space-between;
+        position: sticky;
+      }
+
+      header h1 {
+        font-size: 1.05rem;
+        line-height: 1.2;
+      }
+
+      /* Reserve a clean right-aligned column for the username + 3-line menu trigger */
+      .header-actions {
+        position: relative;
+        flex-wrap: nowrap;
+        justify-content: flex-end;
+        padding-top: 0;
+        padding-right: 46px; /* space for the 3-line hamburger button */
+        min-height: 36px;
+        gap: 0.35rem;
+      }
+
+      /* The 3-line hamburger icon button (pure CSS) */
+      .header-actions::before {
+        content: "☰";
+        position: absolute;
+        top: 50%;
+        right: 0;
+        transform: translateY(-50%);
+        width: 38px;
+        height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+        line-height: 1;
+        color: var(--text);
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        cursor: pointer;
+        box-shadow: var(--shadow-sm);
+        z-index: 25;
+      }
+
+      /* Keep nav visible only as a positioning wrapper so username stays in the top bar */
+      #nav-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        flex-wrap: nowrap;
+      }
+
+      #user-display {
+        font-size: 0.8rem !important;
+        max-width: 110px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      #role-badge {
+        font-size: 0.6rem;
+        padding: 0.1rem 0.4rem;
+      }
+
+      /* Collapse the 5 action buttons (Light/Dark, Dashboard, Settings, Admin, Sign Out) into the dropdown folder */
+      #theme-toggle-btn,
+      #nav-dashboard-btn,
+      #nav-settings-btn,
+      #nav-admin-btn,
+      #signout-btn {
+        position: absolute;
+        right: 0;
+        width: 180px;
+        justify-content: flex-start;
+        padding: 0.65rem 0.9rem;
+        background: var(--card-bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 0;
+        box-shadow: var(--shadow-md);
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(-6px);
+        transition: opacity 0.15s ease, transform 0.15s ease;
+        z-index: 30;
+        font-size: 0.9rem;
+      }
+
+      /* Stack order inside the folder menu */
+      #nav-dashboard-btn {
+        top: calc(100% + 8px);
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+      }
+      #nav-settings-btn {
+        top: calc(100% + 50px);
+        border-top: none;
+      }
+      #nav-admin-btn {
+        top: calc(100% + 92px);
+        border-top: none;
+      }
+      #theme-toggle-btn {
+        top: calc(100% + 134px);
+        border-top: none;
+      }
+      #signout-btn {
+        top: calc(100% + 176px);
+        border-top: none;
+        border-bottom-left-radius: 10px;
+        border-bottom-right-radius: 10px;
+        color: var(--danger);
+      }
+
+      /* Open the folder menu when hovering or tapping inside the header-actions area */
+      .header-actions:hover #theme-toggle-btn,
+      .header-actions:hover #nav-dashboard-btn,
+      .header-actions:hover #nav-settings-btn,
+      .header-actions:hover #nav-admin-btn,
+      .header-actions:hover #signout-btn,
+      .header-actions:focus-within #theme-toggle-btn,
+      .header-actions:focus-within #nav-dashboard-btn,
+      .header-actions:focus-within #nav-settings-btn,
+      .header-actions:focus-within #nav-admin-btn,
+      .header-actions:focus-within #signout-btn {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0);
+      }
+
+      .container {
+        margin: 1rem auto;
+        padding: 0 0.75rem;
+      }
+
+      .screen {
+        padding: 1.25rem;
+      }
     }
 
     .tabs { display: flex; gap: 1rem; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; }
