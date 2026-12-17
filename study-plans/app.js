@@ -1274,13 +1274,18 @@ async function renderNotes(notes, container, profileMap) {
     const fileName = note.file_name || note.file_url.split('/').pop();
     const mediaMarkup = buildMediaMarkup(fileUrl, fileName);
     const formattedSize = note.file_size ? formatBytes(note.file_size) : '';
+    const isLongTitle = (note.topic_unit || '').length > 120;
+    const isLongDesc = (note.description || '').length > 180;
 
     return `
       <div class="note-card">
         <div>
           <span class="badge">${escapeHtml(note.class_title)}</span>
-          <h3>${escapeHtml(note.topic_unit)}</h3>
-          <p>${escapeHtml(note.description || 'No description provided.')}</p>
+          <h3 class="${isLongTitle ? 'note-text-clamped' : ''}">${escapeHtml(note.topic_unit)}</h3>
+          <p class="${isLongDesc ? 'note-text-clamped' : ''}">${escapeHtml(note.description || 'No description provided.')}</p>
+          ${(isLongTitle || isLongDesc) ? `
+            <button type="button" class="note-toggle-btn" data-action="toggle-text">Show more</button>
+          ` : ''}
           ${mediaMarkup}
           <div style="margin-bottom: 0.75rem;">
             <div style="font-weight: 600; font-size: 0.85rem;">${escapeHtml(fileName)}</div>
@@ -1313,6 +1318,25 @@ async function renderNotes(notes, container, profileMap) {
 [publicNotesList, privateNotesList].forEach((list) => {
   if (!list) return;
   list.addEventListener("click", (e) => {
+    const toggleBtn = e.target.closest("button[data-action='toggle-text']");
+    if (toggleBtn) {
+      const card = toggleBtn.closest(".note-card");
+      const titleEl = card.querySelector("h3");
+      const descEl = card.querySelector("p");
+      const isExpanded = toggleBtn.innerText === "Show less";
+
+      if (isExpanded) {
+        if (titleEl && titleEl.innerText.length > 120) titleEl.classList.add("note-text-clamped");
+        if (descEl && descEl.innerText.length > 180) descEl.classList.add("note-text-clamped");
+        toggleBtn.innerText = "Show more";
+      } else {
+        if (titleEl) titleEl.classList.remove("note-text-clamped");
+        if (descEl) descEl.classList.remove("note-text-clamped");
+        toggleBtn.innerText = "Show less";
+      }
+      return;
+    }
+
     const reportBtn = e.target.closest("button[data-action='report-post'], button[data-action='report-user']");
     if (reportBtn) {
       const type = reportBtn.dataset.action === "report-post" ? "post" : "user";
