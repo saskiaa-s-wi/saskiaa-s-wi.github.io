@@ -1550,4 +1550,22 @@ async function loadReports() {
   reportsList.innerHTML = itemsHtml.join("");
 }
 
+// ============================================================
+// Offline Internet Connection Banner
+// ============================================================
+const offlineBanner = document.getElementById("offline-banner");
+
+function updateOnlineStatus() {
+  if (!offlineBanner) return;
+  if (navigator.onLine) {
+    offlineBanner.classList.remove("active");
+  } else {
+    offlineBanner.classList.add("active");
+  }
+}
+
+window.addEventListener("online", updateOnlineStatus);
+window.addEventListener("offline", updateOnlineStatus);
+updateOnlineStatus();
+
 initApp();

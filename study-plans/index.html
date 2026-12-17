@@ -133,6 +133,23 @@
 
     ::selection { background: rgba(217, 102, 138, 0.25); }
 
+    .offline-banner {
+      display: none;
+      background-color: var(--danger);
+      color: #ffffff;
+      text-align: center;
+      padding: 0.65rem 1rem;
+      font-weight: 700;
+      font-size: 0.9rem;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .offline-banner.active {
+      display: block;
+    }
+
     header {
       background: var(--header-bg);
       backdrop-filter: blur(6px);
@@ -485,6 +502,10 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
+
+  <div id="offline-banner" class="offline-banner" role="alert" aria-live="assertive">
+    No Internet Connection!!
+  </div>
 
   <header>
     <h1>Study Notes & Plans Hub</h1>
